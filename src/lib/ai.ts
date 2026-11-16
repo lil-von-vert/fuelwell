@@ -74,17 +74,45 @@ export async function structured<T>(opts: {
   tool: { name: string; description: string; input_schema: Anthropic.Tool['input_schema'] };
   maxTokens?: number;
 }): Promise<T> {
+  // Uses structured outputs (a JSON schema the response must match). Forced tool calls
+  // (tool_choice "tool"/"any") are not supported by current models, so they aren't used.
   const res = await anthropic().messages.create({
     model: AI_MODEL,
-    max_tokens: opts.maxTokens ?? 2048,
-    system: opts.system,
-    tools: [opts.tool],
-    tool_choice: { type: 'tool', name: opts.tool.name },
+    max_tokens: opts.maxTokens ?? 4096,
+    system: `${opts.system}\n\nReply only with JSON matching the required schema. ${opts.tool.description}.`,
+    output_config: { format: { type: 'json_schema', schema: strictSchema(opts.tool.input_schema) } },
     messages: [{ role: 'user', content: opts.content }],
   });
-  const block = res.content.find((b) => b.type === 'tool_use');
-  if (!block || block.type !== 'tool_use') throw new HttpError(502, 'The AI did not return a usable result. Please try again.');
-  return block.input as T;
+  if (res.stop_reason === 'max_tokens') throw new HttpError(502, 'The AI response was cut off. Please try again.');
+  if (res.stop_reason === 'refusal') throw new HttpError(422, 'The AI couldn’t help with this request.');
+  const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('').trim();
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    console.error('[ai] unparseable structured output', text.slice(0, 500));
+    throw new HttpError(502, 'The AI did not return a usable result. Please try again.');
+  }
+}
+
+/** Structured outputs need closed objects with every property listed as required. */
+function strictSchema(s: unknown): Record<string, unknown> {
+  if (Array.isArray(s)) return s.map(strictSchema) as unknown as Record<string, unknown>;
+  if (!s || typeof s !== 'object') return s as Record<string, unknown>;
+  const o: Record<string, unknown> = { ...(s as Record<string, unknown>) };
+  if (Array.isArray(o.type)) {
+    // e.g. ["number","null"] → anyOf
+    const types = o.type as string[];
+    delete o.type;
+    return { anyOf: types.map((t) => strictSchema({ ...o, type: t })) };
+  }
+  if (o.type === 'object' && o.properties) {
+    const props = o.properties as Record<string, unknown>;
+    o.properties = Object.fromEntries(Object.entries(props).map(([k, v]) => [k, strictSchema(v)]));
+    o.required = Object.keys(props);
+    o.additionalProperties = false;
+  }
+  if (o.items) o.items = strictSchema(o.items);
+  return o;
 }
 
 export async function streamChat(system: string, messages: { role: 'user' | 'assistant'; content: string }[], onDone: (text: string) => Promise<void>) {
@@ -117,10 +145,13 @@ export async function streamChat(system: string, messages: { role: 'user' | 'ass
 export function aiErrorMessage(e: unknown) {
   if (e instanceof HttpError) return e.message;
   if (e instanceof Anthropic.APIError) {
-    if (e.status === 401) return 'The AI API key was rejected. Check ANTHROPIC_API_KEY.';
-    if (e.status === 429) return 'The AI service is busy (rate limited). Please try again in a minute.';
-    if (e.status === 400) return `The AI service could not process this request (${e.message}).`;
-    return `The AI service returned an error (${e.status}). Please try again.`;
+    // Full technical detail goes to the server log; users get a plain message.
+    console.error('[ai] API error', e.status, e.message);
+    if (e.status === 401) return 'The AI service isn’t set up correctly right now. Please try again later.';
+    if (e.status === 429 || e.status === 529) return 'The AI service is busy. Please try again in a minute.';
+    if (e.status === 400) return 'The AI couldn’t process this request. Try another photo, or log the meal manually.';
+    return 'The AI service had a problem. Please try again.';
   }
+  console.error('[ai] error', e);
   return 'Could not reach the AI service. Please try again.';
 }
