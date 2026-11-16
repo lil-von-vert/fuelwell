@@ -103,12 +103,12 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
           <div className="hidden text-sm text-muted md:block">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
           <div className="flex items-center gap-1">{bell}</div>
         </header>
-        <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-12 md:pt-6">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-12 md:pt-6">{children}</main>
       </div>
 
       {/* Bottom navigation on phones */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur md:hidden safe-bottom" aria-label="Primary">
-        <div className="mx-auto grid max-w-lg grid-cols-6">
+      <nav className="fixed bottom-0 left-0 z-40 w-screen max-w-[100vw] border-t border-line bg-surface/95 backdrop-blur md:hidden safe-bottom" aria-label="Primary">
+        <div className="grid w-full grid-cols-6 px-1">
           {BOTTOM_NAV.map((it) => {
             const on = isActive(path, it.href) || (it.href === '/me' && ['/me', '/settings', '/notifications', '/integrations', '/routine', '/assistant', '/learn', '/challenges', '/reports', '/habits', '/hydration', '/fasting', '/events', '/grocery', '/journal'].some((p) => path === p || path.startsWith(p + '/')));
             if (it.href === '/scanner') return (
