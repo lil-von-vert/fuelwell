@@ -5,6 +5,7 @@ node_modules
 .vercel
 prisma/*.db
 prisma/*.db-journal
+prisma/local
 next-env.d.ts
 *.tsbuildinfo
 

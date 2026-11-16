@@ -203,9 +203,9 @@ export function OptionCards<T extends string>({ options, value, onChange, cols =
     <div className={cx('grid gap-2', cols === 2 && 'sm:grid-cols-2', cols === 3 && 'sm:grid-cols-3')}>
       {options.map((o) => (
         <button type="button" key={o.value} onClick={() => onChange(o.value)} aria-pressed={value === o.value}
-          className={cx('rounded-xl border px-4 py-3 text-left transition', value === o.value ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-surface hover:border-faint')}>
+          className={cx('rounded-xl border px-4 py-3 text-left transition', value === o.value ? 'border-ink bg-ink text-white' : 'border-line bg-surface hover:border-faint')}>
           <span className="block text-sm font-medium">{o.label}</span>
-          {o.hint && <span className="mt-0.5 block text-xs text-muted">{o.hint}</span>}
+          {o.hint && <span className={cx('mt-0.5 block text-xs', value === o.value ? 'text-white/70' : 'text-muted')}>{o.hint}</span>}
         </button>
       ))}
     </div>

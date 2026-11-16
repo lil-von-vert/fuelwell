@@ -114,15 +114,15 @@ export default function Dashboard() {
         <Card className="card-pad sm:col-span-2 xl:col-span-1">
           <SectionTitle action={<Link href="/habits" className="text-xs text-muted hover:text-ink">Habits</Link>}>Streak</SectionTitle>
           <div className="flex items-center gap-4">
-            <div className="flex h-[112px] w-[112px] shrink-0 flex-col items-center justify-center rounded-full bg-move-soft">
-              <Flame className="h-6 w-6 text-move" />
+            <div className="flex h-[112px] w-[112px] shrink-0 flex-col items-center justify-center rounded-full bg-subtle">
+              <Flame className="h-6 w-6" />
               <span className="text-2xl font-semibold tabular">{h.current}</span>
               <span className="text-[11px] text-muted">day{h.current === 1 ? '' : 's'}</span>
             </div>
             <div className="min-w-0 flex-1 text-sm">
               <p className="text-muted">{h.message}</p>
               <div className="mt-3 flex items-center justify-between text-xs text-muted"><span>Today</span><span className="tabular">{h.today.done}/{h.today.total} habits</span></div>
-              <Bar value={h.today.done} max={h.today.total} tone="move" className="mt-1" />
+              <Bar value={h.today.done} max={h.today.total} tone="brand" className="mt-1" />
               <p className="mt-2 text-xs text-faint">Longest: {h.longest} · This week: {h.weekPct}%</p>
             </div>
           </div>
@@ -158,7 +158,7 @@ export default function Dashboard() {
           {d.workout ? (
             <div>
               <div className="flex items-start gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-move-soft text-move"><Dumbbell className="h-5 w-5" /></div>
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-subtle"><Dumbbell className="h-5 w-5" /></div>
                 <div className="min-w-0">
                   <p className="font-medium">{d.workout.title}</p>
                   <p className="text-xs text-muted">{d.workout.kind === 'rest' ? 'Recovery day' : `${d.workout.duration} min · ${d.workout.difficulty}`}{d.workout.time ? ` · ${fmtTime(d.workout.time)}` : ''}</p>

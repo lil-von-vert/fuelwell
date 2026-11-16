@@ -8,7 +8,7 @@ import { useToast } from './toast';
 
 export function scoreColor(s: number | null | undefined) {
   if (s == null) return 'rgb(var(--faint))';
-  return s >= 80 ? 'rgb(var(--brand))' : s >= 60 ? 'rgb(var(--score))' : 'rgb(var(--warn))';
+  return s >= 60 ? 'rgb(var(--ink))' : 'rgb(var(--muted))';
 }
 
 export function ScoreRing({ score, size = 112 }: { score: number | null; size?: number }) {
@@ -22,7 +22,7 @@ export function ScoreRing({ score, size = 112 }: { score: number | null; size?: 
 
 export function WaterRing({ totalMl, goalMl, unit, size = 112 }: { totalMl: number; goalMl: number; unit: WaterUnit; size?: number }) {
   return (
-    <Ring value={totalMl} max={goalMl} size={size} stroke={size > 140 ? 14 : 10} color="rgb(var(--water))" track="rgb(var(--water-soft))">
+    <Ring value={totalMl} max={goalMl} size={size} stroke={size > 140 ? 14 : 10} color="rgb(var(--ink))" track="rgb(var(--subtle))">
       <span className={cx('font-semibold tabular tracking-tight', size > 140 ? 'text-3xl' : 'text-lg')}>{fmtWater(totalMl, unit, false)}</span>
       <span className="text-[11px] text-muted">of {fmtWater(goalMl, unit)}</span>
     </Ring>
@@ -48,7 +48,7 @@ export function WaterQuickAdd({ unit, onAdded, compact }: { unit: WaterUnit; onA
   return (
     <div className={cx('grid gap-2', compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4')}>
       {opts.map((o) => (
-        <button key={o.label} disabled={busy !== null} onClick={() => add(o.ml)} className="btn btn-sm border border-water/25 bg-water-soft text-water hover:brightness-95">
+        <button key={o.label} disabled={busy !== null} onClick={() => add(o.ml)} className="btn btn-sm btn-soft">
           <Plus className="h-3.5 w-3.5" />{o.label}
         </button>
       ))}

@@ -8,6 +8,7 @@
   "description": "FuelWell — AI-powered personal nutrition, fitness and lifestyle platform",
   "scripts": {
     "dev": "next dev",
+    "db:local": "node scripts/local-db.mjs",
     "build": "prisma generate && next build",
     "vercel-build": "prisma generate && prisma db push --skip-generate && next build",
     "postinstall": "prisma generate",

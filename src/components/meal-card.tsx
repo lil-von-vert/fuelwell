@@ -12,7 +12,7 @@ export type Meal = {
 };
 
 export const SLOT_ICON: Record<string, typeof Coffee> = { breakfast: Coffee, lunch: Sandwich, dinner: Soup, snack: Apple };
-const SLOT_TINT: Record<string, string> = { breakfast: 'bg-warn-soft text-warn', lunch: 'bg-brand-soft text-brand', dinner: 'bg-score-soft text-score', snack: 'bg-move-soft text-move' };
+const SLOT_TINT: Record<string, string> = { breakfast: 'bg-subtle text-ink', lunch: 'bg-subtle text-ink', dinner: 'bg-subtle text-ink', snack: 'bg-subtle text-ink' };
 
 export function fmtQty(q: number, s = 1) {
   const v = Math.round(q * s * 100) / 100;
