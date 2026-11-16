@@ -4,7 +4,7 @@ import { addDays } from '@/lib/shared/dates';
 import { ensureDay } from '@/lib/nutrition/planner';
 import { dayView } from '@/lib/meals-view';
 import { getWeekPlan } from '@/lib/fitness';
-import { hydrationGoalForDay } from '@/lib/nutrition/targets';
+import { computeTargets, hydrationGoalForDay } from '@/lib/nutrition/targets';
 import { encouragement, habitDays, HABITS, loadRange, refreshScore, streaks } from '@/lib/tracking';
 import { upcomingToday } from '@/lib/reminders';
 import { autoGenerate } from '@/lib/report';
@@ -35,9 +35,26 @@ export const GET = withCtx(async (_req, ctx) => {
   ]);
   const nextEvent = await db.specialEvent.findFirst({ where: { userId: ctx.userId, date: { gte: ctx.today } }, orderBy: { date: 'asc' } });
 
+  // Today's intake vs. recommended daily intake (adults only — minors never get calorie or macro targets).
+  let intake: null | { eaten: { kcal: number; protein: number; carbs: number; fat: number }; goal: null | { kcal: number; protein: number; carbs: number; fat: number }; estimated: boolean } = null;
+  if (!ctx.isMinor) {
+    const items = data.entries.filter((e) => e.date === ctx.today).flatMap((e) => e.items);
+    const sum = (k: 'calories' | 'protein' | 'carbs' | 'fat') => Math.round(items.reduce((s, i) => s + (i[k] ?? 0), 0));
+    const t = computeTargets(ctx);
+    intake = {
+      eaten: { kcal: sum('calories'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat') },
+      goal: t.energy && t.macros ? { kcal: t.energy.target, protein: t.macros.proteinG, carbs: t.macros.carbsG, fat: t.macros.fatG } : null,
+      estimated: items.some((i) => i.calories != null),
+    };
+  }
+  const foodGroupsToday = new Set(data.entries.filter((e) => e.date === ctx.today).flatMap((e) => e.items.flatMap((i) => JSON.parse(i.groups || '[]') as string[]))).size;
+
   return json({
     firstName: ctx.firstName, today: ctx.today, nowHM: ctx.nowHM, isMinor: ctx.isMinor, units: ctx.units, aiConfigured: aiConfigured(),
     meals,
+    intake,
+    mealsLoggedToday: data.entries.filter((e) => e.date === ctx.today).length,
+    foodGroupsToday,
     hydration: { totalMl: waterMl, goalMl: goal },
     workout: workout ? { ...workout, completed: todayLogs.length > 0 } : null,
     workoutLogsToday: todayLogs.map((w) => ({ id: w.id, type: w.type, durationMin: w.durationMin })),

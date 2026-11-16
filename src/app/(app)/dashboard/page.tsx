@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Bell, Camera, Check, ChevronRight, ClipboardList, Dumbbell, Flame, PartyPopper, Plus, Sparkles, UtensilsCrossed, Clock, Droplet, Moon, ShoppingBasket, Trophy } from 'lucide-react';
 import { api, changed, useApi } from '@/lib/client';
-import { Badge, Bar, Button, Card, ErrorBox, Notice, SectionTitle, Skeleton, cx } from '@/components/ui';
+import { Badge, Bar, Button, Card, ErrorBox, Notice, Ring, SectionTitle, Skeleton, cx } from '@/components/ui';
 import { ScoreRing, SLOT_LABEL, WaterQuickAdd, WaterRing } from '@/components/widgets';
 import { fmtDate, fmtTime, hmToMin, relativeDay } from '@/lib/shared/dates';
 import type { WaterUnit } from '@/lib/shared/units';
@@ -13,12 +13,74 @@ type Dash = {
   firstName: string; today: string; nowHM: string; isMinor: boolean; units: { water: WaterUnit }; aiConfigured: boolean;
   meals: { items: { id: string; slot: string; servings: number; logged: boolean; meal: { name: string; prep: number; event?: unknown; nutrition?: { kcal: number } | null } }[]; note: string | null };
   hydration: { totalMl: number; goalMl: number };
+  intake: null | { eaten: Macros; goal: Macros | null; estimated: boolean };
+  mealsLoggedToday: number; foodGroupsToday: number;
   workout: null | { title: string; kind: string; duration: number; difficulty: string; time: string | null; completed: boolean; date: string };
   score: { score: number; explanation: string } | null; yesterdayScore: number | null;
   habits: { list: { key: string; label: string }[]; today: { habits: Record<string, { done: boolean; auto: boolean; note?: string }>; done: number; total: number; pct: number }; current: number; longest: number; weekPct: number; message: string };
   upcoming: { key: string; label: string; time: string; category: string }[];
   unread: number; activeChallenges: number; latestReport: { weekStart: string } | null; nextEvent: { id: string; name: string; date: string } | null;
 };
+
+type Macros = { kcal: number; protein: number; carbs: number; fat: number };
+
+/** Calories eaten vs. the recommended daily intake, plus carbs / fats / protein. */
+function IntakeCard({ intake }: { intake: NonNullable<Dash['intake']> }) {
+  const { eaten, goal } = intake;
+  const over = goal ? eaten.kcal - goal.kcal : 0;
+  const macros: { key: keyof Macros; label: string }[] = [{ key: 'carbs', label: 'Carbs' }, { key: 'fat', label: 'Fats' }, { key: 'protein', label: 'Protein' }];
+  return (
+    <Card className="p-5 sm:p-6">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[15px] font-medium text-muted">Calories eaten</p>
+          <p className="mt-2 text-[44px] font-bold leading-none tracking-tight tabular sm:text-[52px]">{eaten.kcal.toLocaleString()}</p>
+          <p className="mt-2 text-[14px] text-muted">
+            {goal ? (over > 0 ? `${over.toLocaleString()} kcal over your goal` : `${(goal.kcal - eaten.kcal).toLocaleString()} kcal left`) : 'Add your height and weight for a daily goal'}
+          </p>
+        </div>
+        <Link href="/journal?add=1" aria-label="Log a meal" className="shrink-0 transition active:scale-95">
+          <Ring value={eaten.kcal} max={goal?.kcal ?? 1} size={104} stroke={9} color="rgb(var(--ink))" track="rgb(var(--subtle))">
+            <Plus className="h-7 w-7" strokeWidth={2.5} />
+          </Ring>
+        </Link>
+      </div>
+      <div className="mt-7 grid grid-cols-3 gap-4 sm:gap-6">
+        {macros.map((m) => (
+          <div key={m.key} className="min-w-0">
+            <p className="text-[14px] font-medium text-muted">{m.label}</p>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-subtle">
+              <div className="h-full rounded-full bg-ink transition-[width] duration-500" style={{ width: `${goal ? Math.min(100, (eaten[m.key] / Math.max(1, goal[m.key])) * 100) : 0}%` }} />
+            </div>
+            <p className="mt-2 text-[14px] font-semibold tabular">{eaten[m.key]}<span className="font-normal text-muted">{goal ? ` / ${goal[m.key]} g` : ' g'}</span></p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-4 text-[13px] text-muted">
+        <span>{goal ? `Goal: ${goal.kcal.toLocaleString()} kcal · based on your activity & goals` : 'Goals appear once your profile has height & weight'}</span>
+        <Link href={goal ? '/meals?tab=plan' : '/settings?section=basic'} className="shrink-0 font-medium text-ink hover:underline">{goal ? 'Details' : 'Add'}</Link>
+      </div>
+    </Card>
+  );
+}
+
+/** Under-18 accounts: no calorie numbers — show balance instead. */
+function BalanceCard({ meals, groups }: { meals: number; groups: number }) {
+  return (
+    <Card className="p-5 sm:p-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-[15px] font-medium text-muted">Meals logged today</p>
+          <p className="mt-2 text-[44px] font-bold leading-none tracking-tight tabular">{meals}</p>
+          <p className="mt-2 text-[14px] text-muted">{groups} of 8 food groups so far — aim for variety and regular meals.</p>
+        </div>
+        <Link href="/journal?add=1" aria-label="Log a meal" className="shrink-0 transition active:scale-95">
+          <Ring value={groups} max={8} size={104} stroke={9} color="rgb(var(--ink))" track="rgb(var(--subtle))"><Plus className="h-7 w-7" strokeWidth={2.5} /></Ring>
+        </Link>
+      </div>
+    </Card>
+  );
+}
 
 function greeting(hm: string) {
   const m = hmToMin(hm) ?? 600;
@@ -84,6 +146,8 @@ export default function Dashboard() {
           Your personalised plan is ready! Explore today’s meals below, check your <Link href="/meals?tab=plan" className="font-medium underline">nutrition strategy</Link>, and see your <Link href="/activity" className="font-medium underline">workout week</Link>.
         </Notice>
       )}
+
+      {d.intake ? <IntakeCard intake={d.intake} /> : <BalanceCard meals={d.mealsLoggedToday} groups={d.foodGroupsToday} />}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {/* Nutrition score */}
