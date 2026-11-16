@@ -52,11 +52,21 @@ export const NAV_GROUPS: { title: string | null; items: NavItem[] }[] = [
   },
 ];
 
+/** Short desktop sidebar; everything else lives under "More" (/me). */
+export const SIDEBAR: NavItem[] = [
+  { href: '/dashboard', label: 'Home', icon: House },
+  { href: '/meals', label: 'Meals', icon: UtensilsCrossed },
+  { href: '/scanner', label: 'Scan food', icon: Camera },
+  { href: '/journal', label: 'Food log', icon: BookOpen },
+  { href: '/activity', label: 'Workouts', icon: Dumbbell },
+  { href: '/stats', label: 'Progress', icon: ChartColumn },
+  { href: '/me', label: 'More', icon: UserRound },
+];
+
 export const BOTTOM_NAV: NavItem[] = [
   { href: '/dashboard', label: 'Home', icon: House },
   { href: '/meals', label: 'Meals', icon: UtensilsCrossed },
   { href: '/scanner', label: 'Scan', icon: Camera },
-  { href: '/activity', label: 'Activity', icon: Dumbbell },
-  { href: '/stats', label: 'Stats', icon: ChartColumn },
+  { href: '/activity', label: 'Workouts', icon: Dumbbell },
   { href: '/me', label: 'Profile', icon: UserRound },
 ];

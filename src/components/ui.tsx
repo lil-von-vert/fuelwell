@@ -21,13 +21,13 @@ export function Card({ className, children, ...p }: React.HTMLAttributes<HTMLDiv
   return <div className={cx('card', className)} {...p}>{children}</div>;
 }
 
-export function PageHeader({ title, subtitle, actions, back }: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; back?: React.ReactNode }) {
+/** Page title. `subtitle` is accepted but not shown, to keep pages uncluttered. */
+export function PageHeader({ title, actions, back }: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; back?: React.ReactNode }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         {back}
         <h1 className="h-page">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

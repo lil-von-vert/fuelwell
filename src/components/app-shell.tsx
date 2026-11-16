@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, LogOut } from 'lucide-react';
 import { Logo, LogoMark } from './logo';
-import { BOTTOM_NAV, NAV_GROUPS } from './nav';
+import { BOTTOM_NAV, SIDEBAR } from './nav';
 import { cx } from './ui';
 import { api, changed } from '@/lib/client';
 import { useToast } from './toast';
@@ -13,6 +13,12 @@ type Me = { firstName: string; lastName: string; username: string; unread: numbe
 
 function isActive(path: string, href: string) {
   return path === href || (href !== '/dashboard' && path.startsWith(href + '/'));
+}
+
+/** Pages reached from "More"/"Profile" keep that tab highlighted. */
+const MORE_PAGES = ['/settings', '/notifications', '/integrations', '/routine', '/assistant', '/learn', '/challenges', '/reports', '/habits', '/hydration', '/fasting', '/events', '/grocery'];
+function moreActive(path: string) {
+  return MORE_PAGES.some((p) => path === p || path.startsWith(p + '/'));
 }
 
 export function AppShell({ me, children }: { me: Me; children: React.ReactNode }) {
@@ -67,23 +73,17 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
           <Link href="/dashboard" className="hidden lg:block"><Logo /></Link>
           <Link href="/dashboard" className="mx-auto lg:hidden"><LogoMark className="h-9 w-9" /></Link>
         </div>
-        <nav className="no-scrollbar flex-1 overflow-y-auto px-3 pb-4">
-          {NAV_GROUPS.map((g, gi) => (
-            <div key={gi} className="mt-3 first:mt-1">
-              {g.title && <p className="mb-1 hidden px-3 text-[11px] font-semibold uppercase tracking-wider text-faint lg:block">{g.title}</p>}
-              {g.title && <div className="mx-auto my-2 h-px w-8 bg-line lg:hidden" />}
-              {g.items.map((it) => {
-                const on = isActive(path, it.href);
-                return (
-                  <Link key={it.href} href={it.href} title={it.label}
-                    className={cx('group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition md:justify-center lg:justify-start', on ? 'bg-brand-soft text-brand-ink' : 'text-muted hover:bg-subtle hover:text-ink')}>
-                    <it.icon className={cx('h-[18px] w-[18px] shrink-0', on ? 'text-brand' : '')} />
-                    <span className="hidden lg:inline">{it.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
+        <nav className="no-scrollbar mt-2 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+          {SIDEBAR.map((it) => {
+            const on = isActive(path, it.href) || (it.href === '/me' && moreActive(path));
+            return (
+              <Link key={it.href} href={it.href} title={it.label}
+                className={cx('group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition md:justify-center lg:justify-start', on ? 'bg-subtle text-ink' : 'text-muted hover:bg-subtle hover:text-ink')}>
+                <it.icon className="h-5 w-5 shrink-0" />
+                <span className="hidden lg:inline">{it.label}</span>
+              </Link>
+            );
+          })}
         </nav>
         <div className="border-t border-line p-3">
           <div className="flex items-center gap-2 md:justify-center lg:justify-between">
@@ -108,9 +108,9 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
 
       {/* Bottom navigation on phones */}
       <nav className="fixed bottom-0 left-0 z-40 w-screen max-w-[100vw] border-t border-line bg-surface/95 backdrop-blur md:hidden safe-bottom" aria-label="Primary">
-        <div className="grid w-full grid-cols-6 px-1">
+        <div className="grid w-full grid-cols-5 px-1">
           {BOTTOM_NAV.map((it) => {
-            const on = isActive(path, it.href) || (it.href === '/me' && ['/me', '/settings', '/notifications', '/integrations', '/routine', '/assistant', '/learn', '/challenges', '/reports', '/habits', '/hydration', '/fasting', '/events', '/grocery', '/journal'].some((p) => path === p || path.startsWith(p + '/')));
+            const on = isActive(path, it.href) || (it.href === '/me' && (moreActive(path) || path === '/journal' || path.startsWith('/journal/') || path === '/stats'));
             if (it.href === '/scanner') return (
               <Link key={it.href} href={it.href} className="flex flex-col items-center justify-center py-1.5" aria-label="Food scanner">
                 <span className={cx('-mt-5 flex h-12 w-12 items-center justify-center rounded-2xl shadow-pop transition', on ? 'bg-brand-ink text-white' : 'bg-brand text-white')}><it.icon className="h-5 w-5" /></span>

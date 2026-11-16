@@ -73,12 +73,6 @@ function DayView({ date, setDate, today, aiConfigured }: { date: string; setDate
       {error && <ErrorBox message={error} onRetry={() => reload()} />}
       {!data ? <Loading /> : (
         <>
-          {data.note && <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted">
-            <Badge tone={data.info.dayType === 'weekend' ? 'score' : 'neutral'}>{data.info.dayType === 'schoolday' ? 'School day' : data.info.dayType === 'workday' ? 'Workday' : data.info.dayType === 'weekend' ? 'Weekend' : 'Weekday'}</Badge>
-            {data.info.training && <Badge tone="move">{data.info.trainingLabel && data.info.trainingLabel !== 'Workout' ? data.info.trainingLabel : 'Training day'}</Badge>}
-            {data.info.events.map((e) => <Badge key={e.name} tone="score">{e.name}</Badge>)}
-            <span className="w-full sm:w-auto">{data.note}</span>
-          </div>}
           {past && !data.exists && <Empty icon={<CalendarDays className="h-5 w-5" />} title="No meal plan was saved for this day" text="Past days are kept as history. Check your food journal for what you logged." action={<Link href={`/journal?date=${date}`} className="btn btn-secondary btn-sm">Open journal</Link>} />}
           {past && data.exists && <Notice className="mb-4">You’re viewing a past plan. It’s kept as history — you can still log meals or copy them to another day.</Notice>}
           <div className="space-y-6">
