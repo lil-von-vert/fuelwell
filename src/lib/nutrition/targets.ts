@@ -1,0 +1,165 @@
+import type { UserCtx } from '../context';
+
+// Energy & macro estimates follow widely used professional references:
+//  • Resting energy: Mifflin–St Jeor equation
+//  • Activity factors: standard physical-activity multipliers
+//  • Protein: 0.8 g/kg (RDA) up to 1.4–2.0 g/kg for training adults (ISSN / ACSM position stands)
+//  • Fat: 25–35% of energy (Dietary Guidelines AMDR 20–35%)
+//  • Fiber: 14 g per 1,000 kcal (Dietary Guidelines for Americans)
+//  • Hydration: National Academies adequate intakes (beverage portion ≈ 80% of total water)
+// Minors never receive energy targets, deficits or prescriptive macros.
+
+export type Targets = {
+  showNumbers: boolean;
+  energy: null | { bmr: number; tdee: number; target: number; adjustment: number; note: string };
+  macros: null | { proteinG: number; carbsG: number; fatG: number; fiberG: number; proteinPerKg: number };
+  hydrationMl: number;
+  hydrationNote: string;
+  weightManagement: { status: 'none' | 'active' | 'blocked'; reason?: string };
+  guidance: string[];
+  needsWeightForEstimates: boolean;
+};
+
+const PAL: Record<string, number> = { sedentary: 1.2, light: 1.375, moderate: 1.55, active: 1.725, very_active: 1.9 };
+
+export function weightScreening(ctx: UserCtx): { ok: boolean; reason?: string } {
+  if (ctx.isMinor) return { ok: false, reason: 'Weight-loss targets are not provided for people under 18.' };
+  const c = ctx.health.conditions;
+  if (c.includes('eating_disorder'))
+    return { ok: false, reason: 'Because you mentioned an eating disorder history, we focus on balanced, regular eating instead of weight targets. A registered dietitian or your care team can guide any weight goals safely.' };
+  if (c.includes('pregnant'))
+    return { ok: false, reason: 'Weight-loss targets are not appropriate during pregnancy or breastfeeding. Please follow your healthcare provider’s guidance.' };
+  if (ctx.screening.underMedicalCare === false && (c.includes('diabetes') || c.includes('kidney') || c.includes('heart')))
+    return { ok: false, reason: 'With the condition you listed, weight changes should be planned with your healthcare provider. We’ll keep your plan balanced and non-restrictive.' };
+  if (ctx.weightKg && ctx.heightCm) {
+    const bmi = ctx.weightKg / (ctx.heightCm / 100) ** 2;
+    if (bmi < 18.5) return { ok: false, reason: 'Your entered height and weight suggest weight loss would not be appropriate. We’ll focus on nourishing, balanced meals.' };
+  }
+  if (ctx.screening.restrictiveHistory) return { ok: false, reason: 'You indicated a history of very restrictive dieting, so we won’t set a deficit. Focus on regular, balanced meals; a dietitian can help personalise further.' };
+  return { ok: true };
+}
+
+export function hydrationBase(ctx: UserCtx): { ml: number; note: string } {
+  if (ctx.hydrationGoalOverride) return { ml: ctx.hydrationGoalOverride, note: 'Custom goal you set in Settings.' };
+  const g = ctx.gender;
+  const pick = (m: number, f: number) => (g === 'male' ? m : g === 'female' ? f : Math.round((m + f) / 2));
+  let ml: number;
+  let note: string;
+  if (ctx.age < 14) {
+    ml = pick(1800, 1600);
+    note = 'Based on National Academies guidance for ages 9–13 (drinks portion of total daily water).';
+  } else if (ctx.age < 18) {
+    ml = pick(2600, 1800);
+    note = 'Based on National Academies guidance for ages 14–18 (drinks portion of total daily water).';
+  } else if (ctx.weightKg) {
+    ml = Math.min(3700, Math.max(1800, Math.round((ctx.weightKg * 33) / 50) * 50));
+    note = 'About 33 ml per kg of body weight, within adult guidance ranges.';
+  } else {
+    ml = pick(3000, 2200);
+    note = 'Based on National Academies adult guidance (drinks portion of total daily water).';
+  }
+  // Average training load adds fluid needs.
+  const weeklyMin = (ctx.exerciseDays ?? 0) * (ctx.workoutMinutes ?? 0);
+  const extra = Math.round(((weeklyMin / 7 / 60) * 500) / 50) * 50;
+  if (extra > 0) {
+    ml += extra;
+    note += ` Includes ~${extra} ml/day for your average training.`;
+  }
+  if (ctx.health.conditions.includes('kidney') || ctx.health.conditions.includes('heart'))
+    note += ' Because you listed a kidney or heart condition, follow any fluid guidance from your clinician — you can set a custom goal in Settings.';
+  return { ml, note };
+}
+
+export function computeTargets(ctx: UserCtx): Targets {
+  const hyd = hydrationBase(ctx);
+  const guidance: string[] = [];
+  const training = (ctx.exerciseDays ?? 0) >= 3;
+
+  if (ctx.isMinor) {
+    guidance.push(
+      'Build each meal with a protein food, a whole-grain or starchy carbohydrate, and colourful fruit or vegetables.',
+      'Eat regular meals and snacks — growing bodies and training both need consistent fuel.',
+      training ? 'On training days, add a carbohydrate-rich snack 1–3 hours before practice and a snack or meal with protein afterwards.' : 'Include a snack between meals when you are hungry.',
+      'Include calcium (dairy or fortified alternatives) and iron-rich foods daily for bone and blood health.',
+      'Listen to hunger and fullness cues rather than counting calories.',
+      'For sport-specific nutrition needs, a registered dietitian (with a parent or guardian) can tailor advice.',
+    );
+    return { showNumbers: false, energy: null, macros: null, hydrationMl: hyd.ml, hydrationNote: hyd.note, weightManagement: { status: 'none' }, guidance, needsWeightForEstimates: false };
+  }
+
+  const wm: Targets['weightManagement'] = { status: 'none' };
+  if (ctx.weightGoal === 'lose' || ctx.weightGoal === 'gain') {
+    const s = weightScreening(ctx);
+    if (ctx.weightGoal === 'lose' && !s.ok) {
+      wm.status = 'blocked';
+      wm.reason = s.reason;
+    } else wm.status = 'active';
+  }
+
+  if (!ctx.weightKg || !ctx.heightCm) {
+    guidance.push('Add your height and weight in your profile if you would like personalised energy and macronutrient estimates. They are optional — your meal plan works without them.');
+    return { showNumbers: true, energy: null, macros: null, hydrationMl: hyd.ml, hydrationNote: hyd.note, weightManagement: wm, guidance, needsWeightForEstimates: true };
+  }
+
+  const w = ctx.weightKg;
+  const male = 10 * w + 6.25 * ctx.heightCm - 5 * ctx.age + 5;
+  const female = 10 * w + 6.25 * ctx.heightCm - 5 * ctx.age - 161;
+  const bmr = ctx.gender === 'male' ? male : ctx.gender === 'female' ? female : (male + female) / 2;
+  let pal = PAL[ctx.activityLevel] ?? 1.55;
+  if (ctx.dailyDemand === 'high') pal += 0.1;
+  const tdee = bmr * pal;
+
+  let adjustment = 0;
+  let note = 'Estimated to maintain your current weight with your activity level.';
+  if (wm.status === 'active' && ctx.weightGoal === 'lose') {
+    adjustment = -Math.min(500, Math.round(tdee * 0.15));
+    const floor = Math.max(bmr * 1.1, ctx.gender === 'male' ? 1500 : 1200);
+    if (tdee + adjustment < floor) adjustment = Math.round(floor - tdee);
+    note = 'A moderate, gradual adjustment (about 0.25–0.5 kg / 0.5–1 lb per week). It never drops below your estimated resting needs — no crash dieting.';
+  } else if (wm.status === 'active' && ctx.weightGoal === 'gain') {
+    adjustment = Math.min(400, Math.round(tdee * 0.1));
+    note = 'A modest surplus to support gradual weight or muscle gain alongside your training.';
+  }
+  const target = Math.round((tdee + adjustment) / 10) * 10;
+
+  let ppk = 0.9;
+  if (training) ppk = 1.4;
+  if (ctx.goals.includes('muscle') || ctx.goals.includes('strength') || ctx.liftsWeights) ppk = 1.6;
+  if (wm.status === 'active' && ctx.weightGoal === 'lose') ppk = Math.max(ppk, 1.6);
+  if (ctx.activityLevel === 'very_active' || ctx.competitive) ppk = Math.max(ppk, 1.7);
+  if (ctx.health.conditions.includes('kidney')) {
+    ppk = 0.8;
+    guidance.push('Because you listed a kidney condition, protein is kept at the general guideline. Please confirm protein needs with your nephrologist or dietitian.');
+  }
+  const proteinG = Math.round(w * ppk);
+  const fatG = Math.round((target * 0.28) / 9);
+  const carbsG = Math.max(0, Math.round((target - proteinG * 4 - fatG * 9) / 4));
+  const fiberG = Math.round((target / 1000) * 14);
+
+  if (ctx.goals.includes('endurance') || ctx.runs) guidance.push('Carbohydrates are your main fuel for endurance work — prioritise them around longer sessions.');
+  if (training) guidance.push('Spread protein across 3–4 meals (roughly 20–40 g each) to support recovery.');
+  if (ctx.health.conditions.includes('diabetes')) guidance.push('With diabetes, pair carbohydrates with protein and fiber, and follow your care team’s carbohydrate guidance.');
+  if (ctx.health.professionalDiet) guidance.push('You follow a diet advised by a healthcare professional — their guidance always takes priority over these estimates.');
+  guidance.push('These are estimates, not prescriptions. Adjust based on energy, hunger, performance and how you feel.');
+
+  return {
+    showNumbers: true,
+    energy: { bmr: Math.round(bmr), tdee: Math.round(tdee), target, adjustment, note },
+    macros: { proteinG, carbsG, fatG, fiberG, proteinPerKg: ppk },
+    hydrationMl: hyd.ml,
+    hydrationNote: hyd.note,
+    weightManagement: wm,
+    guidance,
+    needsWeightForEstimates: false,
+  };
+}
+
+/** Hydration goal for a specific day, adding fluid for planned training. */
+export function hydrationGoalForDay(ctx: UserCtx, plannedTrainingMin: number) {
+  const base = hydrationBase(ctx);
+  if (ctx.hydrationGoalOverride) return base.ml;
+  // hydrationBase already includes the weekly average; add the difference on training days.
+  const avg = Math.round((((ctx.exerciseDays ?? 0) * (ctx.workoutMinutes ?? 0)) / 7 / 60) * 500 / 50) * 50;
+  const today = Math.round(((plannedTrainingMin / 60) * 500) / 50) * 50;
+  return Math.max(1200, base.ml - avg + today);
+}

@@ -1,0 +1,117 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 246 247 249;
+  --surface: 255 255 255;
+  --subtle: 242 244 247;
+  --line: 229 232 237;
+  --ink: 17 24 39;
+  --muted: 96 106 122;
+  --faint: 152 160 173;
+  --brand: 12 146 112;
+  --brand-soft: 222 245 237;
+  --brand-ink: 6 95 72;
+  --water: 37 120 235;
+  --water-soft: 224 236 253;
+  --move: 234 108 20;
+  --move-soft: 255 237 222;
+  --score: 118 86 236;
+  --score-soft: 238 234 254;
+  --warn: 196 120 6;
+  --warn-soft: 254 243 205;
+  --danger: 214 48 48;
+  --danger-soft: 254 228 228;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: 10 13 18;
+    --surface: 19 24 31;
+    --subtle: 27 33 42;
+    --line: 40 47 58;
+    --ink: 236 239 243;
+    --muted: 158 167 180;
+    --faint: 108 116 130;
+    --brand: 52 199 157;
+    --brand-soft: 16 50 42;
+    --brand-ink: 140 230 200;
+    --water: 96 160 250;
+    --water-soft: 22 40 66;
+    --move: 251 146 60;
+    --move-soft: 60 34 16;
+    --score: 160 136 250;
+    --score-soft: 42 34 74;
+    --warn: 245 180 60;
+    --warn-soft: 60 46 14;
+    --danger: 248 113 113;
+    --danger-soft: 70 24 24;
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] {
+  --bg: 10 13 18;
+  --surface: 19 24 31;
+  --subtle: 27 33 42;
+  --line: 40 47 58;
+  --ink: 236 239 243;
+  --muted: 158 167 180;
+  --faint: 108 116 130;
+  --brand: 52 199 157;
+  --brand-soft: 16 50 42;
+  --brand-ink: 140 230 200;
+  --water: 96 160 250;
+  --water-soft: 22 40 66;
+  --move: 251 146 60;
+  --move-soft: 60 34 16;
+  --score: 160 136 250;
+  --score-soft: 42 34 74;
+  --warn: 245 180 60;
+  --warn-soft: 60 46 14;
+  --danger: 248 113 113;
+  --danger-soft: 70 24 24;
+  color-scheme: dark;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body { @apply bg-bg text-ink antialiased; font-feature-settings: 'cv11', 'ss01'; }
+* { -webkit-tap-highlight-color: transparent; }
+::selection { background: rgb(var(--brand) / 0.2); }
+
+@layer components {
+  .card { @apply rounded-2xl border border-line bg-surface shadow-card; }
+  .card-pad { @apply p-4 sm:p-5; }
+  .btn { @apply inline-flex h-10 select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-medium transition-all duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50; }
+  .btn-sm { @apply h-8 rounded-lg px-3 text-[13px]; }
+  .btn-lg { @apply h-12 rounded-xl px-5 text-[15px]; }
+  .btn-icon { @apply h-9 w-9 px-0; }
+  .btn-primary { @apply bg-brand text-white shadow-sm hover:brightness-[1.06]; }
+  .btn-secondary { @apply border border-line bg-surface text-ink hover:bg-subtle; }
+  .btn-soft { @apply bg-brand-soft text-brand-ink hover:brightness-[0.98]; }
+  .btn-ghost { @apply text-muted hover:bg-subtle hover:text-ink; }
+  .btn-danger { @apply bg-danger text-white hover:brightness-110; }
+  .input { @apply h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] text-ink placeholder:text-faint outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:opacity-60; }
+  textarea.input { @apply h-auto min-h-[88px] py-2.5; }
+  select.input { @apply appearance-none bg-no-repeat pr-9; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23889' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-position: right 0.75rem center; }
+  .label { @apply mb-1.5 block text-[13px] font-medium text-ink; }
+  .hint { @apply mt-1 text-xs text-muted; }
+  .chip { @apply inline-flex min-h-[36px] cursor-pointer select-none items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[13px] font-medium text-ink transition hover:border-faint; }
+  .chip-on { @apply border-brand bg-brand-soft text-brand-ink; }
+  .badge { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold; }
+  .h-page { @apply text-[22px] font-semibold tracking-tight sm:text-2xl; }
+  .h-section { @apply text-[15px] font-semibold tracking-tight; }
+  .muted { @apply text-muted; }
+  .divider { @apply border-t border-line; }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+
+@layer utilities {
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+}
+
+.recharts-cartesian-axis-tick-value { fill: rgb(var(--muted)); font-size: 11px; }
+.recharts-tooltip-wrapper .recharts-default-tooltip { border-radius: 12px !important; border: 1px solid rgb(var(--line)) !important; background: rgb(var(--surface)) !important; color: rgb(var(--ink)); box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.2); }

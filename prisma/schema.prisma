@@ -1,0 +1,635 @@
+// FuelWell database schema (PostgreSQL — Neon on Vercel).
+// For an offline SQLite setup, change provider to "sqlite" and DATABASE_URL to "file:./dev.db".
+// JSON-shaped columns are stored as String (JSON text) so the schema is portable
+// across SQLite and PostgreSQL without changes.
+// Every user-owned table cascades on user delete (account deletion = full erasure).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── Identity & auth ─────────────────────────
+
+model User {
+  id                 String   @id @default(cuid())
+  firstName          String
+  lastName           String
+  username           String   @unique // stored lowercase
+  email              String   @unique // stored lowercase
+  passwordHash       String
+  dateOfBirth        DateTime
+  onboardingComplete Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  sessions        Session[]
+  resetTokens     PasswordResetToken[]
+  profile         Profile?
+  health          HealthInfo?
+  restrictions    DietaryRestriction[]
+  foodPrefs       FoodPreferences?
+  schedule        Schedule?
+  settings        UserSettings?
+  nutritionPlans  NutritionPlan[]
+  mealPlans       MealPlan[]
+  savedMeals      SavedMeal[]
+  mealFeedback    MealFeedback[]
+  foodEntries     FoodEntry[]
+  personalFoods   PersonalFood[]
+  workoutPlans    WorkoutPlan[]
+  workoutLogs     WorkoutLog[]
+  hydrationLogs   HydrationLog[]
+  habitLogs       HabitLog[]
+  activityDays    ActivityDay[]
+  dailyScores     DailyScore[]
+  challenges      UserChallenge[]
+  achievements    UserAchievement[]
+  progressEntries ProgressEntry[]
+  events          SpecialEvent[]
+  notifications   Notification[]
+  reminders       Reminder[]
+  conversations   AIConversation[]
+  integrations    Integration[]
+  groceryLists    GroceryList[]
+  fastingSessions FastingSession[]
+  weeklyReports   WeeklyReport[]
+}
+
+model Session {
+  id        String   @id // SHA-256 hash of the session token (raw token only lives in the cookie)
+  userId    String
+  expiresAt DateTime
+  remember  Boolean  @default(false)
+  userAgent String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────── Profile & questionnaire ─────────────────────────
+
+model Profile {
+  userId             String  @id
+  gender             String? // female | male | nonbinary | prefer_not
+  heightCm           Float?
+  weightKg           Float?
+  measurementSystem  String  @default("metric") // metric | imperial
+  weightUnit         String  @default("kg") // kg | lb
+  waterUnit          String  @default("ml") // ml | l | oz | cup
+  country            String?
+  timezone           String  @default("UTC")
+  // Athletic background
+  activityLevel      String? // sedentary | light | moderate | active | very_active
+  exerciseDays       Int?
+  workoutMinutes     Int?
+  exerciseTypes      String  @default("[]") // JSON string[]
+  sports             String  @default("[]") // JSON string[]
+  competitive        Boolean @default(false)
+  martialArts        Boolean @default(false)
+  liftsWeights       Boolean @default(false)
+  doesCardio         Boolean @default(false)
+  runs               Boolean @default(false)
+  teamSports         Boolean @default(false)
+  walksRegularly     Boolean @default(false)
+  fitnessExperience  String?
+  athleteLevel       String? // beginner | intermediate | advanced
+  dailyDemand        String? // low | moderate | high
+  sleepHours         Float?
+  exerciseTimeAvail  Int? // minutes per session available
+  equipment          String  @default("[]") // JSON string[]
+  // Goals
+  goals              String  @default("[]") // JSON string[]
+  weightGoal         String  @default("none") // none | maintain | lose | gain (adults only, after screening)
+  screening          String  @default("{}") // JSON health screening answers for weight management
+  householdSize      Int     @default(1)
+  hydrationGoalMl    Int? // user override
+  updatedAt          DateTime @updatedAt
+  user               User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model HealthInfo {
+  userId               String   @id
+  conditions           String   @default("[]") // JSON string[]
+  medications          String? // optional free text — used only to add caution notes
+  injuries             String? // free text
+  professionalDiet     Boolean  @default(false)
+  professionalDietNote String?
+  otherConsiderations  String?
+  updatedAt            DateTime @updatedAt
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model DietaryRestriction {
+  id     String @id @default(cuid())
+  userId String
+  kind   String // allergy | intolerance | restriction
+  value  String // e.g. peanuts, lactose, halal, or free text
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, value])
+}
+
+model FoodPreferences {
+  userId          String   @id
+  meats           String   @default("[]") // JSON string[] of meats/seafood eaten
+  vegetarian      Boolean  @default(false)
+  vegan           Boolean  @default(false)
+  eggs            Boolean  @default(true)
+  dairy           Boolean  @default(true)
+  yogurt          Boolean  @default(true)
+  milk            Boolean  @default(true)
+  cheese          Boolean  @default(true)
+  plantProtein    Boolean  @default(true)
+  foodRatings     String   @default("{}") // JSON { [foodKey]: like | neutral | dislike | cannot }
+  extraLikes      String? // comma separated
+  extraDislikes   String? // comma separated
+  mealsPerDay     Int      @default(3)
+  mealStyle       String   @default("three") // three | smaller
+  eatsBreakfast   Boolean  @default(true)
+  bringsLunch     Boolean  @default(false)
+  cooksAtHome     String   @default("sometimes") // often | sometimes | rarely
+  restaurantFreq  String   @default("sometimes")
+  takeoutFreq     String   @default("sometimes")
+  prefersQuick    Boolean  @default(false)
+  prepTimeMin     Int      @default(30)
+  budget          String   @default("moderate") // tight | moderate | flexible
+  hasFridge       Boolean  @default(true)
+  hasMicrowave    Boolean  @default(true)
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Schedule {
+  userId        String   @id
+  occupation    String   @default("work") // school | work | both | neither
+  wakeTime      String   @default("07:00")
+  sleepTime     String   @default("23:00")
+  startTime     String?
+  endTime       String?
+  workDays      String   @default("[1,2,3,4,5]") // JSON number[] (0=Sun)
+  breakfastTime String   @default("07:30")
+  lunchTime     String   @default("12:30")
+  dinnerTime    String   @default("18:30")
+  exerciseTime  String? // HH:MM
+  exerciseDays  String   @default("[]") // JSON number[]
+  commitments   String   @default("[]") // JSON [{label, days[], start, end, kind}]
+  freeTime      String? // free text
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserSettings {
+  userId               String  @id
+  inAppNotifications   Boolean @default(true)
+  browserNotifications Boolean @default(false)
+  quietStart           String  @default("22:00")
+  quietEnd             String  @default("07:00")
+  hydrationIntervalMin Int     @default(120)
+  maxPerDay            Int     @default(8)
+  routineOverrides     String  @default("[]") // JSON user edits to the daily routine
+  user                 User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────── Nutrition planning ─────────────────────────
+
+model NutritionPlan {
+  id          String   @id @default(cuid())
+  userId      String
+  targets     String // JSON (energy/macros for eligible adults, hydration, guidance flags)
+  strategy    String // JSON (summary, sections, explanations)
+  aiGenerated Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model MealPlan {
+  id        String         @id @default(cuid())
+  userId    String
+  date      String // YYYY-MM-DD in the user's time zone
+  dayType   String         @default("weekday") // workday | schoolday | weekend | event | weekday
+  note      String?
+  createdAt DateTime       @default(now())
+  items     MealPlanItem[]
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+model MealPlanItem {
+  id         String   @id @default(cuid())
+  planId     String
+  slot       String // breakfast | lunch | dinner | snack
+  recipeId   String? // library recipe id (null for custom / AI / event meals)
+  source     String   @default("library") // library | custom | ai | event | copied
+  meal       String // JSON snapshot: name, ingredients, steps, nutrition, reasons, ...
+  servings   Float    @default(1)
+  customized Boolean  @default(false)
+  position   Int      @default(0)
+  createdAt  DateTime @default(now())
+  plan       MealPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+}
+
+model SavedMeal {
+  id          String    @id @default(cuid())
+  userId      String
+  signature   String // normalized name — prevents duplicates
+  name        String
+  category    String // breakfast | lunch | dinner | snack | dessert | beverage | other
+  meal        String // JSON snapshot (items, or recipe)
+  isFavorite  Boolean   @default(false)
+  isRecipe    Boolean   @default(false)
+  timesLogged Int       @default(0)
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, signature])
+}
+
+model MealFeedback {
+  id             String   @id @default(cuid())
+  userId         String
+  recipeKey      String
+  rejectCount    Int      @default(0)
+  blocked        Boolean  @default(false)
+  lastRejectedAt DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, recipeKey])
+}
+
+// ───────────────────────── Food journal & personal food DB ─────────────────────────
+
+model FoodEntry {
+  id         String     @id @default(cuid())
+  userId     String
+  date       String // YYYY-MM-DD
+  time       String // HH:MM
+  category   String // breakfast | lunch | dinner | snack | dessert | beverage | other
+  name       String
+  notes      String?
+  source     String     @default("manual") // manual | plan | scan | quick
+  homeCooked Boolean    @default(false)
+  recipeId   String?
+  aiAnalysis String? // JSON raw AI analysis (scanner)
+  photoThumb String? // small data URL thumbnail (scanner)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  items      FoodItem[]
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model FoodItem {
+  id              String    @id @default(cuid())
+  entryId         String
+  name            String
+  quantity        Float?
+  unit            String?
+  portion         String? // free-text portion description
+  ingredients     String?
+  groups          String    @default("[]") // JSON food groups
+  calories        Float?
+  protein         Float?
+  carbs           Float?
+  fat             Float?
+  fiber           Float?
+  nutritionSource String    @default("none") // verified | label | library_estimate | ai_estimate | user | none
+  personalFoodId  String?
+  entry           FoodEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+}
+
+model PersonalFood {
+  id              String    @id @default(cuid())
+  userId          String
+  name            String
+  normalizedName  String
+  brand           String    @default("")
+  servingSize     Float?
+  servingUnit     String?
+  ingredients     String?
+  category        String    @default("other")
+  groups          String    @default("[]")
+  calories        Float?
+  protein         Float?
+  carbs           Float?
+  fat             Float?
+  fiber           Float?
+  nutritionSource String    @default("none")
+  barcode         String?
+  isCustom        Boolean   @default(false)
+  isFavorite      Boolean   @default(false)
+  timesLogged     Int       @default(0)
+  lastLoggedAt    DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, normalizedName, brand])
+}
+
+// ───────────────────────── Fitness ─────────────────────────
+
+model WorkoutPlan {
+  id        String   @id @default(cuid())
+  userId    String
+  weekStart String // YYYY-MM-DD (Monday)
+  plan      String // JSON 7-day plan
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStart])
+}
+
+model WorkoutLog {
+  id          String   @id @default(cuid())
+  userId      String
+  date        String
+  type        String
+  title       String?
+  durationMin Int
+  distanceKm  Float?
+  exercises   String   @default("[]") // JSON [{name, sets, reps, weight, notes}]
+  notes       String?
+  effort      Int? // perceived effort 1-10
+  source      String   @default("manual") // manual | plan | fitbit
+  externalId  String?
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model ActivityDay {
+  id            String   @id @default(cuid())
+  userId        String
+  date          String
+  source        String   @default("manual") // manual | fitbit
+  steps         Int?
+  activeMinutes Int?
+  sleepMinutes  Int?
+  restingHr     Int?
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date, source])
+}
+
+// ───────────────────────── Tracking ─────────────────────────
+
+model HydrationLog {
+  id       String   @id @default(cuid())
+  userId   String
+  date     String
+  amountMl Int
+  loggedAt DateTime @default(now())
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model HabitLog {
+  id        String  @id @default(cuid())
+  userId    String
+  date      String
+  habit     String // meals | water | produce | workout | sleep | routine | rest_day
+  completed Boolean @default(true)
+  manual    Boolean @default(true)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date, habit])
+}
+
+model DailyScore {
+  id          String   @id @default(cuid())
+  userId      String
+  date        String
+  score       Int
+  breakdown   String // JSON
+  explanation String
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+model ProgressEntry {
+  id         String   @id @default(cuid())
+  userId     String
+  date       String
+  weightKg   Float?
+  waistCm    Float?
+  restingHr  Int?
+  notes      String?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model FastingSession {
+  id          String    @id @default(cuid())
+  userId      String
+  startAt     DateTime
+  endAt       DateTime?
+  targetHours Int?
+  notes       String?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────── Engagement ─────────────────────────
+
+model Challenge {
+  id          String          @id // catalog key
+  name        String
+  description String
+  period      String // daily | weekly | monthly
+  target      Int
+  metric      String
+  reward      String // achievement key or badge label
+  users       UserChallenge[]
+}
+
+model UserChallenge {
+  id          String    @id @default(cuid())
+  userId      String
+  challengeId String
+  startDate   String
+  endDate     String
+  progress    Int       @default(0)
+  status      String    @default("active") // active | completed | expired | left
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  challenge   Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+model Achievement {
+  id          String            @id // catalog key
+  name        String
+  description String
+  icon        String
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  id            String      @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime    @default(now())
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+}
+
+model SpecialEvent {
+  id            String   @id @default(cuid())
+  userId        String
+  name          String
+  date          String
+  type          String
+  location      String?
+  mealSlot      String   @default("dinner") // breakfast | lunch | dinner | snack | all_day
+  expectedFoods String?
+  atRestaurant  Boolean  @default(false)
+  restrictions  String?
+  guidance      String? // JSON
+  createdAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Reminder {
+  id          String  @id @default(cuid())
+  userId      String
+  key         String // breakfast | lunch | dinner | snack | water | workout | recovery | bedtime | grocery | weekly_report | event | challenge
+  category    String // meals | hydration | fitness | sleep | other
+  label       String
+  time        String // HH:MM (for water: window start)
+  days        String  @default("[0,1,2,3,4,5,6]")
+  enabled     Boolean @default(true)
+  auto        Boolean @default(true) // follows the user's schedule until edited
+  lastFiredAt String? // "YYYY-MM-DD HH:MM" in user TZ
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+}
+
+model AIConversation {
+  id        String      @id @default(cuid())
+  userId    String
+  title     String      @default("New conversation")
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  messages  AIMessage[]
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AIMessage {
+  id             String         @id @default(cuid())
+  conversationId String
+  role           String // user | assistant
+  content        String
+  createdAt      DateTime       @default(now())
+  conversation   AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
+
+model Integration {
+  id             String    @id @default(cuid())
+  userId         String
+  provider       String // fitbit
+  status         String    @default("connected")
+  accessToken    String? // AES-256-GCM encrypted
+  refreshToken   String? // AES-256-GCM encrypted
+  expiresAt      DateTime?
+  scopes         String?
+  externalUserId String?
+  lastSyncAt     DateTime?
+  lastError      String?
+  createdAt      DateTime  @default(now())
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider])
+}
+
+model GroceryList {
+  id            String        @id @default(cuid())
+  userId        String
+  name          String
+  weekStart     String?
+  autoGenerated Boolean       @default(false)
+  autoSync      Boolean       @default(true) // regenerate when the meal plan changes
+  isFavorite    Boolean       @default(false)
+  householdSize Int           @default(1)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  items         GroceryItem[]
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model GroceryItem {
+  id         String      @id @default(cuid())
+  listId     String
+  name       String
+  category   String
+  quantity   Float?
+  unit       String?
+  checked    Boolean     @default(false)
+  haveAtHome Boolean     @default(false)
+  custom     Boolean     @default(false)
+  price      Float? // user-entered price (no reliable automatic pricing)
+  sources    String      @default("[]") // JSON meal names this item is for
+  warning    String?
+  list       GroceryList @relation(fields: [listId], references: [id], onDelete: Cascade)
+}
+
+model WeeklyReport {
+  id          String   @id @default(cuid())
+  userId      String
+  weekStart   String
+  data        String // JSON computed stats
+  ai          String? // JSON recommendations
+  aiGenerated Boolean  @default(false)
+  final       Boolean  @default(false)
+  generatedAt DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStart])
+}
