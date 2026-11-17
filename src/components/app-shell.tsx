@@ -2,9 +2,9 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, LogOut } from 'lucide-react';
+import { Bell, LogOut, Plus } from 'lucide-react';
 import { Logo, LogoMark } from './logo';
-import { BOTTOM_NAV, SIDEBAR } from './nav';
+import { BOTTOM_NAV, QUICK_ADD, SIDEBAR } from './nav';
 import { cx } from './ui';
 import { api, changed } from '@/lib/client';
 import { useToast } from './toast';
@@ -26,6 +26,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
   const [unread, setUnread] = useState(me.unread);
   const toast = useToast();
   const lastFire = useRef(0);
+  const [quick, setQuick] = useState(false);
 
   // In-app notification runner: asks the server for due reminders once a minute while the app is open.
   const tick = useCallback(async () => {
@@ -106,24 +107,34 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
         <main className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-12 md:pt-6">{children}</main>
       </div>
 
-      {/* Bottom navigation on phones */}
-      <nav className="fixed bottom-0 left-0 z-40 w-screen max-w-[100vw] border-t border-line bg-surface/95 backdrop-blur md:hidden safe-bottom" aria-label="Primary">
-        <div className="grid w-full grid-cols-5 px-1">
-          {BOTTOM_NAV.map((it) => {
-            const on = isActive(path, it.href) || (it.href === '/me' && (moreActive(path) || path === '/journal' || path.startsWith('/journal/') || path === '/stats'));
-            if (it.href === '/scanner') return (
-              <Link key={it.href} href={it.href} className="flex flex-col items-center justify-center py-1.5" aria-label="Food scanner">
-                <span className={cx('-mt-5 flex h-12 w-12 items-center justify-center rounded-2xl shadow-pop transition', on ? 'bg-brand-ink text-white' : 'bg-brand text-white')}><it.icon className="h-5 w-5" /></span>
-                <span className="mt-0.5 text-[10px] font-medium text-muted">{it.label}</span>
+      {/* Phones: floating pill navigation + round quick-add button */}
+      {quick && <button className="fixed inset-0 z-40 bg-black/30 md:hidden" aria-label="Close" onClick={() => setQuick(false)} />}
+      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-4 pb-[max(env(safe-area-inset-bottom),14px)] md:hidden" aria-label="Primary">
+        {quick && (
+          <div className="pointer-events-auto mb-3 ml-auto grid w-full max-w-sm grid-cols-2 gap-2 rounded-[28px] bg-surface p-3 shadow-pop">
+            {QUICK_ADD.map((it) => (
+              <Link key={it.href} href={it.href} onClick={() => setQuick(false)} className="flex flex-col items-center gap-2 rounded-2xl bg-subtle px-3 py-4 text-[15px] font-semibold active:scale-[0.98]">
+                <it.icon className="h-7 w-7" />{it.label}
               </Link>
-            );
-            return (
-              <Link key={it.href} href={it.href} className={cx('flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium', on ? 'text-brand' : 'text-muted')}>
-                <it.icon className="h-[22px] w-[22px]" />
-                {it.label}
-              </Link>
-            );
-          })}
+            ))}
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-3">
+          <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-line bg-white/85 p-1.5 shadow-card backdrop-blur-xl">
+            {BOTTOM_NAV.map((it) => {
+              const on = isActive(path, it.href) || (it.href === '/me' && moreActive(path));
+              return (
+                <Link key={it.href} href={it.href} aria-label={it.label} onClick={() => setQuick(false)}
+                  className={cx('flex h-[58px] w-[58px] items-center justify-center rounded-full transition', on ? 'bg-white text-ink shadow-[0_1px_4px_rgb(0_0_0/0.12)]' : 'text-faint')}>
+                  <it.icon className="h-7 w-7" strokeWidth={on ? 2.4 : 2} />
+                </Link>
+              );
+            })}
+          </div>
+          <button onClick={() => setQuick((v) => !v)} aria-label={quick ? 'Close quick add' : 'Quick add'} aria-expanded={quick}
+            className="pointer-events-auto flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full bg-ink text-white shadow-pop transition active:scale-95">
+            <Plus className={cx('h-9 w-9 transition-transform', quick && 'rotate-45')} strokeWidth={2.25} />
+          </button>
         </div>
       </nav>
     </div>

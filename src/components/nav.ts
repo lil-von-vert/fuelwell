@@ -63,10 +63,17 @@ export const SIDEBAR: NavItem[] = [
   { href: '/me', label: 'More', icon: UserRound },
 ];
 
+/** Phone: icon-only pill (Scan, food, exercise and water live behind the round + button). */
 export const BOTTOM_NAV: NavItem[] = [
   { href: '/dashboard', label: 'Home', icon: House },
   { href: '/meals', label: 'Meals', icon: UtensilsCrossed },
-  { href: '/scanner', label: 'Scan', icon: Camera },
-  { href: '/activity', label: 'Workouts', icon: Dumbbell },
+  { href: '/stats', label: 'Progress', icon: ChartColumn },
   { href: '/me', label: 'Profile', icon: UserRound },
+];
+
+export const QUICK_ADD: NavItem[] = [
+  { href: '/scanner', label: 'Scan food', icon: Camera },
+  { href: '/journal?add=1', label: 'Log food', icon: BookOpen },
+  { href: '/activity?log=1', label: 'Log exercise', icon: Dumbbell },
+  { href: '/hydration', label: 'Water', icon: Droplet },
 ];
