@@ -24,10 +24,14 @@ model User {
   passwordHash       String
   dateOfBirth        DateTime
   onboardingComplete Boolean  @default(false)
+  termsAcceptedAt    DateTime? // agreed to Terms & Privacy Policy at signup
+  healthConsentAt    DateTime? // explicit consent to process the health details they choose to share
+  guardianConsentAt  DateTime? // 13–17: confirmed a parent/guardian agreed
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
   sessions        Session[]
+  reports         ContentReport[]
   resetTokens     PasswordResetToken[]
   profile         Profile?
   health          HealthInfo?
@@ -76,10 +80,40 @@ model PasswordResetToken {
   id        String    @id @default(cuid())
   userId    String
   tokenHash String    @unique
+  codeHash  String? // 6-digit email code (hashed); cleared once verified
+  attempts  Int       @default(0)
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Reports of AI answers or scan results a user found wrong, unsafe or offensive.
+model ContentReport {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String // assistant | scan | meal | other
+  refId     String?
+  reason    String
+  details   String?
+  excerpt   String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+}
+
+// Messages sent through the in-app/public support form.
+model SupportMessage {
+  id        String   @id @default(cuid())
+  userId    String?
+  name      String
+  email     String
+  topic     String
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 // ───────────────────────── Profile & questionnaire ─────────────────────────
@@ -116,6 +150,7 @@ model Profile {
   // Goals
   goals              String  @default("[]") // JSON string[]
   weightGoal         String  @default("none") // none | maintain | lose | gain (adults only, after screening)
+  goalWeightKg       Float? // adults only; validated against a healthy range for their height
   screening          String  @default("{}") // JSON health screening answers for weight management
   householdSize      Int     @default(1)
   hydrationGoalMl    Int? // user override

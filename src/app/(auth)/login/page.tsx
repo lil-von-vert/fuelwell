@@ -34,8 +34,9 @@ export default function LoginPage() {
         <Field label="Email or username">
           <Input autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoFocus />
         </Field>
-        <Field label={<span className="flex items-center justify-between">Password <Link href="/forgot-password" className="text-xs font-normal text-brand hover:underline">Forgot password?</Link></span>}>
+        <Field label="Password">
           <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <p className="mt-1.5 text-right"><Link href="/forgot-password" className="text-[13px] font-medium text-ink underline-offset-2 hover:underline">Forgot password?</Link></p>
         </Field>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-4 w-4 accent-[rgb(var(--brand))]" />

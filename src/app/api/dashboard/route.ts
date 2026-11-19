@@ -94,7 +94,7 @@ export const GET = withCtx(async (_req, ctx) => {
     latestReport: latestReport ? { weekStart: latestReport.weekStart } : null,
     nextEvent: nextEvent ? { id: nextEvent.id, name: nextEvent.name, date: nextEvent.date } : null,
     activity: { burned: ctx.isMinor ? null : burned, activeMin, steps: stepsToday },
-    weight: ctx.isMinor || currentKg == null ? null : { kg: currentKg, changeKg: firstKg != null ? currentKg - firstKg : null, unit: ctx.units.weight, logged: weights.length > 0 },
+    weight: ctx.isMinor || currentKg == null ? null : { kg: currentKg, changeKg: firstKg != null ? currentKg - firstKg : null, unit: ctx.units.weight, logged: weights.length > 0, goalKg: ctx.weightGoal === 'lose' || ctx.weightGoal === 'gain' ? ctx.goalWeightKg : null },
     fasting,
     fiber,
     awards: { unlocked: achievements.map((a) => ({ id: a.achievementId, name: a.achievement.name, icon: a.achievement.icon })), total: achievementTotal },

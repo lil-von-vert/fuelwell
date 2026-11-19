@@ -31,6 +31,7 @@ export const DELETE = authed(async (req, user) => {
   const d = await body(req, z.object({ password: z.string().min(1), confirm: z.literal('DELETE') }));
   if (!(await verifyPassword(d.password, user.passwordHash))) throw new HttpError(401, 'Your password is incorrect.');
   await destroySession();
+  await db.supportMessage.deleteMany({ where: { userId: user.id } });
   await db.user.delete({ where: { id: user.id } }); // every user-owned table cascades
   return json({ ok: true });
 });

@@ -11,6 +11,17 @@ import {
 } from '@/lib/shared/options';
 import { ageOn, DAY_SHORT } from '@/lib/shared/dates';
 import { cmToIn, inToCm, kgToLb, lbToKg } from '@/lib/shared/units';
+import { checkGoalWeight } from '@/lib/shared/weight';
+
+/** Goal-weight screen only when it's safe to set one. */
+function goalWeightAllowed(d: ProfileData) {
+  const g = d.goals.weightGoal;
+  if (g !== 'lose' && g !== 'gain') return false;
+  if (!d.basic.weightKg) return false;
+  if (d.health.conditions.some((c) => c === 'eating_disorder' || c === 'pregnant')) return false;
+  if (g === 'lose' && d.goals.screening.restrictiveHistory) return false;
+  return true;
+}
 
 type D = ProfileData;
 type Sec = 'basic' | 'health' | 'athletic' | 'goals' | 'food' | 'meals' | 'schedule';
@@ -86,10 +97,10 @@ function BigTime({ label, value, onChange }: { label: string; value: string | nu
   );
 }
 
-function BigInput({ value, onChange, unit, placeholder }: { value: number | null; onChange: (v: number | null) => void; unit: string; placeholder: string }) {
+function BigInput({ value, onChange, unit, placeholder, label }: { value: number | null; onChange: (v: number | null) => void; unit: string; placeholder: string; label?: string }) {
   return (
     <div className="relative flex-1">
-      <NumberInput value={value} onChange={onChange} placeholder={placeholder} className="h-16 rounded-2xl border-0 bg-subtle pr-14 text-center text-[26px] font-bold focus:ring-2 focus:ring-ink" />
+      <NumberInput aria-label={label ?? `Value in ${unit}`} value={value} onChange={onChange} placeholder={placeholder} className="h-16 rounded-2xl border-0 bg-subtle pr-14 text-center text-[26px] font-bold focus:ring-2 focus:ring-ink" />
       <span className="absolute right-5 top-1/2 -translate-y-1/2 text-[15px] font-semibold text-muted">{unit}</span>
     </div>
   );
@@ -256,7 +267,7 @@ const STEPS: Step[] = [
 
   // Goals
   { id: 'goals', sec: 'goals', theme: 'Goals', title: 'What do you want to achieve?', subtitle: 'Pick as many as you like.', valid: (d) => d.goals.goals.length > 0, render: (d, set) => <Multi options={GOALS} value={d.goals.goals} onChange={(v) => set('goals', { goals: v })} /> },
-  { id: 'weight', sec: 'goals', theme: 'Goals', title: 'Do you have a weight goal?', subtitle: 'Optional — many people don’t.', show: (_d, minor) => !minor, render: (d, set) => <Single options={WEIGHT_GOALS} value={d.goals.weightGoal} onChange={(v) => set('goals', { weightGoal: v })} /> },
+  { id: 'weight', sec: 'goals', theme: 'Goals', title: 'Do you have a weight goal?', subtitle: 'Optional — many people don’t.', show: (_d, minor) => !minor, render: (d, set) => <Single options={WEIGHT_GOALS} value={d.goals.weightGoal} onChange={(v) => set('goals', { weightGoal: v, goalWeightKg: v === d.goals.weightGoal ? d.goals.goalWeightKg : null })} /> },
   {
     id: 'screening', sec: 'goals', theme: 'Goals', title: 'A quick safety check', subtitle: 'If either applies, we’ll focus on balanced eating instead of a calorie deficit.',
     show: (d, minor) => !minor && d.goals.weightGoal === 'lose',
@@ -266,6 +277,32 @@ const STEPS: Step[] = [
         <div><p className="mb-3 text-[16px] font-semibold">If you have a medical condition, is a doctor involved in your weight goals?</p><YesNo value={d.goals.screening.underMedicalCare ?? null} onChange={(v) => set('goals', { screening: { ...d.goals.screening, underMedicalCare: v } })} /><p className="mt-2 text-[13px] text-muted">Choose “Yes” if you don’t have a relevant condition.</p></div>
       </div>
     ),
+  },
+  {
+    id: 'goalweight', sec: 'goals', theme: 'Goals', title: 'What’s your goal weight?', subtitle: 'Your AI diet plan will be built to get you there at a healthy pace.',
+    show: (d, minor) => !minor && goalWeightAllowed(d),
+    valid: (d) => checkGoalWeight({ direction: d.goals.weightGoal, currentKg: d.basic.weightKg, heightCm: d.basic.heightCm, goalKg: d.goals.goalWeightKg }).ok,
+    render: (d, set) => {
+      const imp = d.basic.measurementSystem === 'imperial';
+      const unit = imp ? 'lb' : 'kg';
+      const show = (kg: number) => Math.round((imp ? kgToLb(kg) : kg) * 10) / 10;
+      const c = checkGoalWeight({ direction: d.goals.weightGoal, currentKg: d.basic.weightKg, heightCm: d.basic.heightCm, goalKg: d.goals.goalWeightKg });
+      return (
+        <div className="space-y-5">
+          <p className="text-[16px] text-muted">Current weight: <b className="text-ink">{show(d.basic.weightKg!)} {unit}</b></p>
+          <BigInput value={d.goals.goalWeightKg ? show(d.goals.goalWeightKg) : null} onChange={(n) => set('goals', { goalWeightKg: n === null ? null : imp ? lbToKg(n) : n })} unit={unit} placeholder={String(show(d.basic.weightKg! * (d.goals.weightGoal === 'lose' ? 0.92 : 1.05)))} />
+          {d.goals.goalWeightKg ? (
+            c.ok ? (
+              <div className="rounded-2xl bg-emerald-50 p-4 text-[15px] text-emerald-900">
+                <p className="font-semibold">About {c.weeks} weeks at a healthy pace</p>
+                <p className="mt-1">That’s around {d.goals.weightGoal === 'lose' ? (imp ? '1 lb' : '0.5 kg') : (imp ? '0.5 lb' : '0.25 kg')} a week — slow and steady, with no crash dieting.</p>
+              </div>
+            ) : <p className="rounded-2xl bg-amber-50 p-4 text-[15px] font-medium text-amber-900">{c.message}</p>
+          ) : null}
+          {c.healthy && <p className="text-[14px] text-muted">A healthy weight range for your height is {show(c.healthy[0])}–{show(c.healthy[1])} {unit}.</p>}
+        </div>
+      );
+    },
   },
   { id: 'household', sec: 'goals', theme: 'Goals', title: 'How many people do you cook for?', subtitle: 'Grocery quantities are scaled to match.', render: (d, set) => <Single options={[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: n === 1 ? 'Just me' : n === 6 ? '6 or more' : `${n} people` }))} value={String(d.goals.householdSize)} onChange={(v) => set('goals', { householdSize: Number(v) })} /> },
 
@@ -486,7 +523,7 @@ export default function Onboarding() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-xl flex-1 px-5 pb-40 pt-4 sm:pt-10">
+      <main id="main" className="mx-auto w-full max-w-xl flex-1 px-5 pb-40 pt-4 sm:pt-10">
         <div key={step.id} className="animate-fade-up">
           {step.id === 'welcome' && (
             <div className="pt-6">

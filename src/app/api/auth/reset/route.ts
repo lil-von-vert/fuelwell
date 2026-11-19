@@ -12,7 +12,7 @@ export const POST = route(async (req) => {
   const problems = passwordProblems(d.password);
   if (problems.length) throw new HttpError(400, `Password needs ${problems.join(', ')}.`);
   const t = await db.passwordResetToken.findUnique({ where: { tokenHash: sha256(d.token) } });
-  if (!t || t.usedAt || t.expiresAt < new Date()) throw new HttpError(400, 'This reset link is invalid or has expired. Please request a new one.');
+  if (!t || t.usedAt || t.codeHash || t.expiresAt < new Date()) throw new HttpError(400, 'This reset has expired. Please ask for a new code.');
   await db.$transaction([
     db.user.update({ where: { id: t.userId }, data: { passwordHash: await hashPassword(d.password) } }),
     db.passwordResetToken.update({ where: { id: t.id }, data: { usedAt: new Date() } }),

@@ -85,7 +85,7 @@ function DayJournal({ date, setDate, today, isMinor, onEdit, onAdd }: { date: st
             {data.entries.slice().sort((a, b) => a.time.localeCompare(b.time)).map((e) => (
               <Card key={e.id} className="card-pad">
                 <div className="flex items-start gap-3">
-                  {e.photoThumb ? <img src={e.photoThumb} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" /> : <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-subtle text-[11px] font-semibold tabular text-muted">{fmtTime(e.time).replace(' ', '\n')}</div>}
+                  {e.photoThumb ? <img src={e.photoThumb} alt={`Photo of ${e.name}`} className="h-14 w-14 shrink-0 rounded-xl object-cover" /> : <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-subtle text-[11px] font-semibold tabular text-muted">{fmtTime(e.time).replace(' ', '\n')}</div>}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-semibold uppercase tracking-wide text-faint">{SLOT_LABEL[e.category]} · {fmtTime(e.time)}</span>

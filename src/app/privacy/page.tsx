@@ -1,47 +1,65 @@
 import Link from 'next/link';
-import { Logo } from '@/components/logo';
+import { ContactLine, LegalShell, S } from '@/components/legal';
+import { LEGAL } from '@/lib/legal';
 
-export const metadata = { title: 'Privacy policy' };
-
-const S = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="mt-8">
-    <h2 className="text-lg font-semibold">{title}</h2>
-    <div className="mt-2 space-y-2 text-[15px] leading-relaxed text-muted">{children}</div>
-  </section>
-);
+export const metadata = { title: 'Privacy Policy' };
 
 export default function Privacy() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <Link href="/"><Logo /></Link>
-      <h1 className="mt-8 text-3xl font-semibold tracking-tight">Privacy policy</h1>
-      <p className="mt-2 text-sm text-muted">How FuelWell collects, uses and protects your information — including health data.</p>
+    <LegalShell title="Privacy Policy" intro={<p>This policy explains what information {LEGAL.operator} collects through FuelWell, why, who it is shared with, and the choices you have. We collect only what we need to run the app for you.</p>}>
       <S title="What we collect">
-        <p><b className="text-ink">Account:</b> name, username, email, date of birth and a securely hashed password (bcrypt). We never store your password in readable form.</p>
-        <p><b className="text-ink">Questionnaire:</b> body measurements (optional), activity, goals, food preferences, schedule, and health information you choose to share (allergies, intolerances, conditions, medications, injuries).</p>
-        <p><b className="text-ink">Activity you log:</b> meals, food photos you scan, water, workouts, habits, measurements, events, grocery lists and assistant conversations.</p>
+        <p><b>Account:</b> name, username, email, date of birth and your password (stored only as a secure bcrypt hash).</p>
+        <p><b>Questionnaire:</b> your answers about activity, goals, food preferences, schedule and, if you choose, height, weight, goal weight and health information (allergies, intolerances, conditions, medications, injuries). Optional questions are marked as optional.</p>
+        <p><b>What you log:</b> meals, food photos you scan (we keep only a small thumbnail), water, workouts, steps, habits, weight, events, grocery lists, AI assistant conversations, reports you send us and support messages.</p>
+        <p><b>Consent records:</b> the date you agreed to the Terms and gave consent for health information to be used.</p>
+        <p>We do <b>not</b> collect your location, contacts, advertising IDs or payment details.</p>
       </S>
-      <S title="Why we ask for health information">
-        <p>Allergies, intolerances and restrictions keep unsafe foods out of your meal plans and grocery lists. Conditions, medications and injuries let us add cautions and avoid unsuitable exercises. Every health question is optional except where a safety filter depends on it, and you can change or remove answers at any time in Settings.</p>
-        <p>FuelWell does <b className="text-ink">not</b> diagnose conditions and is not a substitute for a doctor or registered dietitian.</p>
+      <S title="Why we use it">
+        <ul>
+          <li>To create your meal, workout and hydration plans and show your progress (the service you asked for).</li>
+          <li>To keep you safe — for example, removing foods you’re allergic to and turning off calorie targets and fasting for under-18s.</li>
+          <li>To keep your account secure and to answer support requests and reports.</li>
+        </ul>
+        <p>Health information is a special type of personal data. We use it <b>only with your explicit consent</b>, given when you sign up, and only to personalise FuelWell. You can withdraw consent by deleting your account.</p>
       </S>
-      <S title="Age-appropriate guidance">
-        <p>For users under 18, FuelWell does not show calorie targets, calorie deficits, weight-loss goals or fasting timers, and keeps measurements private and optional.</p>
+      <S title="Analytics, ads and tracking">
+        <p>FuelWell has <b>no advertising, no third-party analytics and no tracking cookies</b>. We don’t sell or rent your data, and we don’t use it for advertising. There are no third-party embeds (videos, social widgets or ad scripts) in the app.</p>
       </S>
-      <S title="How your data is used and shared">
-        <p>Your data is used only to provide the app to you. We do not sell it or use it for advertising.</p>
-        <p><b className="text-ink">AI processing:</b> when you use the food scanner, assistant or AI-generated plans, the relevant photo/text and a summary of your preferences and restrictions are sent to Anthropic’s Claude API to produce a response. Under Anthropic’s commercial terms, API data is not used to train their models.</p>
-        <p><b className="text-ink">Barcode lookups</b> send only the barcode number to Open Food Facts.</p>
-        <p><b className="text-ink">Fitness platforms:</b> if you connect Fitbit, we request only activity, sleep and heart-rate scopes, store access tokens encrypted (AES-256-GCM), and you can disconnect at any time, which revokes access.</p>
+      <S title="Who we share it with">
+        <p>Only service providers that help run FuelWell, under contracts that restrict how they use data:</p>
+        <ul>
+          <li><b>Vercel</b> — hosts the website and app.</li>
+          <li><b>Neon</b> — stores the database.</li>
+          <li><b>Anthropic (Claude API)</b> — when you use the food scanner, assistant or AI plans, the photo or message and a short summary of your preferences and restrictions are sent to produce an answer. Anthropic does not use API data to train its models.</li>
+          <li><b>Open Food Facts</b> — only the barcode number is sent when you look up a product.</li>
+          <li><b>Fitbit</b> — only if you connect it. Access tokens are stored encrypted, and you can disconnect anytime.</li>
+          <li><b>Email provider</b> — to send password-reset codes to your email address.</li>
+        </ul>
+        <p>These providers may process data in the United States and other countries. Where required, we rely on standard contractual safeguards for international transfers. We may also disclose information if the law requires it.</p>
+      </S>
+      <S title="How long we keep it">
+        <p>We keep your data while your account is open. When you delete your account, your data is removed from our database immediately; host backups roll off within their normal retention period. Support messages and reports are kept only as long as needed to deal with them; reports you sent are deleted with your account.</p>
+      </S>
+      <S title="Your rights and controls">
+        <ul>
+          <li><b>Access and export:</b> download everything as a file in Settings → Data &amp; privacy.</li>
+          <li><b>Correct:</b> edit your answers anytime in Settings.</li>
+          <li><b>Delete:</b> delete your account in Settings → Data &amp; privacy.</li>
+          <li><b>Other rights:</b> depending on where you live (for example under the GDPR/UK GDPR or US state privacy laws such as the CCPA), you may also object to or restrict processing, and complain to your local data-protection authority. We don’t sell or “share” personal information for targeted advertising.</li>
+        </ul>
+      </S>
+      <S title="Children and teens">
+        <p>FuelWell is not for children under 13, and we don’t knowingly collect their data — if we learn we have, we delete it. Teens aged 13–17 need a parent or guardian’s agreement and get age-appropriate guidance with no calorie targets, weight-loss goals or fasting tools.</p>
       </S>
       <S title="Security">
-        <p>Sessions use random tokens stored as SHA-256 hashes on the server and httpOnly cookies in your browser. Every request is checked so you can only access your own records. API keys live only on the server.</p>
+        <p>Data is encrypted in transit (HTTPS). Passwords are hashed, sessions use random tokens stored as hashes, connected-app tokens are encrypted, and every request is checked so you can only see your own data. No system is perfectly secure, but we work to protect your information.</p>
       </S>
-      <S title="Your controls">
-        <p><b className="text-ink">Export:</b> download all your data as JSON from Settings → Data & privacy.</p>
-        <p><b className="text-ink">Delete:</b> deleting your account permanently removes your profile, health information, logs, photos, conversations, plans and connected-app tokens from our database immediately. Server backups (if your host keeps them) roll off according to the host’s retention schedule.</p>
+      <S title="Cookies">
+        <p>We use only essential cookies to keep you signed in. See the <Link href="/cookies">Cookie Policy</Link>.</p>
       </S>
-      <p className="mt-10 text-sm text-muted"><Link href="/" className="text-brand hover:underline">← Back</Link></p>
-    </div>
+      <S title="Changes and contact">
+        <p>If we make significant changes we’ll tell you in the app. <ContactLine /> {LEGAL.operator} is responsible for your data.</p>
+      </S>
+    </LegalShell>
   );
 }

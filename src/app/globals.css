@@ -9,9 +9,18 @@
   --surface: 255 255 255;
   --subtle: 245 245 245;
   --line: 234 234 234;
+  --line-strong: 200 200 200;
   --ink: 10 10 10;
-  --muted: 112 112 112;
-  --faint: 168 168 168;
+  /* Text greys meet WCAG AA contrast on white: muted ≈ 6.9:1, faint ≈ 4.6:1 */
+  --muted: 92 92 92;
+  --faint: 118 118 118;
+  /* Data colours for progress bars */
+  --good: 22 163 74;
+  --good-soft: 232 247 237;
+  --carbs: 226 132 18;
+  --fat: 59 120 226;
+  --protein: 222 62 92;
+  --fiber: 34 150 90;
   --brand: 10 10 10;
   --brand-soft: 243 243 243;
   --brand-ink: 10 10 10;
@@ -67,6 +76,23 @@ body { @apply bg-bg text-ink antialiased; font-feature-settings: 'cv11', 'ss01';
   .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { scrollbar-width: none; }
+}
+
+/* Keyboard users always see where they are. */
+:focus-visible { outline: 2px solid rgb(var(--ink)); outline-offset: 2px; }
+.input:focus-visible { outline: none; }
+.skip-link { position: absolute; left: 12px; top: -48px; z-index: 100; border-radius: 9999px; background: rgb(var(--ink)); color: #fff; padding: 8px 16px; font-size: 14px; font-weight: 600; }
+.skip-link:focus { top: 12px; }
+
+/* Verification code: drawn check mark and a gentle shake on a wrong code. */
+.code-check { stroke-dasharray: 48; stroke-dashoffset: 48; animation: code-draw .45s ease-out forwards; }
+@keyframes code-draw { to { stroke-dashoffset: 0; } }
+.code-shake { animation: code-shake .35s ease-in-out; }
+@keyframes code-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  .code-check { stroke-dashoffset: 0; }
 }
 
 .recharts-cartesian-axis-tick-value { fill: rgb(var(--muted)); font-size: 11px; }

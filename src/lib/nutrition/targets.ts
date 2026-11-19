@@ -1,4 +1,5 @@
 import type { UserCtx } from '../context';
+import { GAIN_KG_PER_WEEK, LOSE_KG_PER_WEEK } from '../shared/weight';
 
 // Energy & macro estimates follow widely used professional references:
 //  • Resting energy: Mifflin–St Jeor equation
@@ -16,6 +17,7 @@ export type Targets = {
   hydrationMl: number;
   hydrationNote: string;
   weightManagement: { status: 'none' | 'active' | 'blocked'; reason?: string };
+  goalWeight: null | { kg: number; weeks: number; reached: boolean };
   guidance: string[];
   needsWeightForEstimates: boolean;
 };
@@ -84,7 +86,7 @@ export function computeTargets(ctx: UserCtx): Targets {
       'Listen to hunger and fullness cues rather than counting calories.',
       'For sport-specific nutrition needs, a registered dietitian (with a parent or guardian) can tailor advice.',
     );
-    return { showNumbers: false, energy: null, macros: null, hydrationMl: hyd.ml, hydrationNote: hyd.note, weightManagement: { status: 'none' }, guidance, needsWeightForEstimates: false };
+    return { showNumbers: false, energy: null, macros: null, hydrationMl: hyd.ml, hydrationNote: hyd.note, weightManagement: { status: 'none' }, goalWeight: null, guidance, needsWeightForEstimates: false };
   }
 
   const wm: Targets['weightManagement'] = { status: 'none' };
@@ -98,7 +100,16 @@ export function computeTargets(ctx: UserCtx): Targets {
 
   if (!ctx.weightKg || !ctx.heightCm) {
     guidance.push('Add your height and weight in your profile if you would like personalised energy and macronutrient estimates. They are optional — your meal plan works without them.');
-    return { showNumbers: true, energy: null, macros: null, hydrationMl: hyd.ml, hydrationNote: hyd.note, weightManagement: wm, guidance, needsWeightForEstimates: true };
+    return { showNumbers: true, energy: null, macros: null, hydrationMl: hyd.ml, hydrationNote: hyd.note, weightManagement: wm, goalWeight: null, guidance, needsWeightForEstimates: true };
+  }
+
+  // Goal weight (adults, active weight goal): once reached, switch to maintaining it.
+  let goalWeight: Targets['goalWeight'] = null;
+  if (wm.status === 'active' && ctx.goalWeightKg) {
+    const lose = ctx.weightGoal === 'lose';
+    const diff = lose ? ctx.weightKg - ctx.goalWeightKg : ctx.goalWeightKg - ctx.weightKg;
+    const reached = diff <= 0;
+    goalWeight = { kg: ctx.goalWeightKg, reached, weeks: reached ? 0 : Math.ceil(diff / (lose ? LOSE_KG_PER_WEEK : GAIN_KG_PER_WEEK)) };
   }
 
   const w = ctx.weightKg;
@@ -111,7 +122,9 @@ export function computeTargets(ctx: UserCtx): Targets {
 
   let adjustment = 0;
   let note = 'Estimated to maintain your current weight with your activity level.';
-  if (wm.status === 'active' && ctx.weightGoal === 'lose') {
+  if (goalWeight?.reached) {
+    note = 'You’ve reached your goal weight — this amount helps you maintain it.';
+  } else if (wm.status === 'active' && ctx.weightGoal === 'lose') {
     adjustment = -Math.min(500, Math.round(tdee * 0.15));
     const floor = Math.max(bmr * 1.1, ctx.gender === 'male' ? 1500 : 1200);
     if (tdee + adjustment < floor) adjustment = Math.round(floor - tdee);
@@ -120,6 +133,7 @@ export function computeTargets(ctx: UserCtx): Targets {
     adjustment = Math.min(400, Math.round(tdee * 0.1));
     note = 'A modest surplus to support gradual weight or muscle gain alongside your training.';
   }
+  if (goalWeight && !goalWeight.reached) note += ` At this pace you could reach your goal weight in about ${goalWeight.weeks} week${goalWeight.weeks === 1 ? '' : 's'}.`;
   const target = Math.round((tdee + adjustment) / 10) * 10;
 
   let ppk = 0.9;
@@ -149,6 +163,7 @@ export function computeTargets(ctx: UserCtx): Targets {
     hydrationMl: hyd.ml,
     hydrationNote: hyd.note,
     weightManagement: wm,
+    goalWeight,
     guidance,
     needsWeightForEstimates: false,
   };

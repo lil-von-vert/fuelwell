@@ -57,6 +57,8 @@ export function profileSummary(ctx: UserCtx) {
   if (s.commitments.length) lines.push(`Commitments: ${s.commitments.map((c) => `${c.label} (${c.days.map((d) => DAY_SHORT[d]).join('/')} ${fmtTime(c.start)}–${fmtTime(c.end)})`).join('; ')}.`);
   lines.push(`Activity: ${ctx.activityLevel}, ${ctx.exerciseDays} days/week, ~${ctx.workoutMinutes} min; level ${ctx.athleteLevel}; sports: ${ctx.sports.join(', ') || 'none listed'}.`);
   lines.push(`Goals: ${ctx.goals.map((g) => labelOf(GOALS, g)).join(', ') || 'general health'}.`);
+  if (!ctx.isMinor && ctx.goalWeightKg && ctx.weightKg && (ctx.weightGoal === 'lose' || ctx.weightGoal === 'gain'))
+    lines.push(`Weight goal: ${ctx.weightGoal} weight gradually from ${ctx.weightKg} kg to a goal of ${ctx.goalWeightKg} kg (shows weights in ${ctx.units.weight}). Support this with sustainable, filling meals — never crash dieting.`);
   if (ctx.health.conditions.length) lines.push(`Health considerations (do not diagnose; be cautious): ${ctx.health.conditions.map((c) => labelOf(CONDITIONS, c)).join(', ')}.`);
   if (ctx.health.injuries) lines.push(`Injuries/limitations: ${ctx.health.injuries}.`);
   if (ctx.health.professionalDiet) lines.push(`Follows a clinician-advised diet: ${ctx.health.professionalDietNote ?? 'yes'} — this takes priority.`);

@@ -81,7 +81,7 @@ function SettingsInner() {
               {section === 'schedule' && <ScheduleSection value={data.schedule} onChange={upd('schedule')} />}
               {section === 'athletic' && <AthleticSection value={data.athletic} onChange={upd('athletic')} />}
               {section === 'goals' && <>
-                <GoalsSection value={data.goals} onChange={upd('goals')} isMinor={isMinor} />
+                <GoalsSection value={data.goals} onChange={upd('goals')} isMinor={isMinor} basic={data.basic} conditions={data.health.conditions} />
                 <div className="mt-6 rounded-xl border border-line p-4">
                   <p className="flex items-center gap-2 text-sm font-medium"><Droplet className="h-4 w-4 text-water" />Daily water goal</p>
                   <p className="mt-1 text-xs text-muted">Leave empty to use the personalised goal (based on age, size and training). Set your own if your clinician advised a specific amount.</p>

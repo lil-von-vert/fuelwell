@@ -7,6 +7,7 @@ import {
 } from '@/lib/shared/options';
 import { cmToIn, inToCm, kgToLb, lbToKg } from '@/lib/shared/units';
 import { DAY_SHORT, ageOn } from '@/lib/shared/dates';
+import { checkGoalWeight } from '@/lib/shared/weight';
 
 export type Commitment = { label: string; days: number[]; start: string; end: string; kind?: string };
 export type ProfileData = {
@@ -15,7 +16,7 @@ export type ProfileData = {
   basic: { firstName: string; lastName: string; dateOfBirth: string; gender: string | null; heightCm: number | null; weightKg: number | null; measurementSystem: 'metric' | 'imperial'; weightUnit: 'kg' | 'lb'; waterUnit: 'ml' | 'l' | 'oz' | 'cup'; country: string; timezone: string };
   health: { allergies: string[]; allergyOther: string; intolerances: string[]; restrictions: string[]; conditions: string[]; medications: string; injuries: string; professionalDiet: boolean; professionalDietNote: string; otherConsiderations: string };
   athletic: { activityLevel: string; exerciseDays: number; workoutMinutes: number; exerciseTypes: string[]; sports: string[]; competitive: boolean; martialArts: boolean; liftsWeights: boolean; doesCardio: boolean; runs: boolean; teamSports: boolean; walksRegularly: boolean; fitnessExperience: string; athleteLevel: string; dailyDemand: string; sleepHours: number | null; exerciseTimeAvail: number; equipment: string[] };
-  goals: { goals: string[]; weightGoal: string; screening: Record<string, boolean>; householdSize: number; hydrationGoalMl?: number | null };
+  goals: { goals: string[]; weightGoal: string; screening: Record<string, boolean>; householdSize: number; hydrationGoalMl?: number | null; goalWeightKg?: number | null };
   food: { meats: string[]; vegetarian: boolean; vegan: boolean; eggs: boolean; dairy: boolean; yogurt: boolean; milk: boolean; cheese: boolean; plantProtein: boolean; foodRatings: Record<string, string>; extraLikes: string; extraDislikes: string };
   meals: { mealsPerDay: number; mealStyle: string; eatsBreakfast: boolean; bringsLunch: boolean; cooksAtHome: string; restaurantFreq: string; takeoutFreq: string; prefersQuick: boolean; prepTimeMin: number; budget: string; hasFridge: boolean; hasMicrowave: boolean };
   schedule: { occupation: string; wakeTime: string; sleepTime: string; startTime: string | null; endTime: string | null; workDays: number[]; breakfastTime: string; lunchTime: string; dinnerTime: string; exerciseTime: string | null; exerciseDays: number[]; commitments: Commitment[]; freeTime: string };
@@ -66,8 +67,8 @@ export function BasicSection({ value: v, onChange }: P<'basic'>) {
           <div className="relative max-w-[200px]"><NumberInput value={v.heightCm ? Math.round(v.heightCm) : null} onChange={(n) => set({ heightCm: n })} placeholder="170" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">cm</span></div>
         ) : (
           <div className="flex max-w-[260px] gap-2">
-            <div className="relative flex-1"><NumberInput value={totalIn !== null ? Math.floor(totalIn / 12) : null} onChange={(ft) => set({ heightCm: ft === null ? null : inToCm(ft * 12 + (totalIn ?? 0) % 12) })} placeholder="5" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">ft</span></div>
-            <div className="relative flex-1"><NumberInput value={totalIn !== null ? totalIn % 12 : null} onChange={(i) => set({ heightCm: inToCm(Math.floor((totalIn ?? 0) / 12) * 12 + Math.min(11, i ?? 0)) })} placeholder="8" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">in</span></div>
+            <div className="relative flex-1"><NumberInput aria-label="Height, feet" value={totalIn !== null ? Math.floor(totalIn / 12) : null} onChange={(ft) => set({ heightCm: ft === null ? null : inToCm(ft * 12 + (totalIn ?? 0) % 12) })} placeholder="5" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">ft</span></div>
+            <div className="relative flex-1"><NumberInput id="height-inches" aria-label="Height, inches" value={totalIn !== null ? totalIn % 12 : null} onChange={(i) => set({ heightCm: inToCm(Math.floor((totalIn ?? 0) / 12) * 12 + Math.min(11, i ?? 0)) })} placeholder="8" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">in</span></div>
           </div>
         )}
       </Field>
@@ -168,9 +169,15 @@ export function AthleticSection({ value: v, onChange }: P<'athletic'>) {
 }
 
 // ───────────────────────── D. Goals ─────────────────────────
-export function GoalsSection({ value: v, onChange, isMinor }: P<'goals'> & { isMinor: boolean }) {
+export function GoalsSection({ value: v, onChange, isMinor, basic, conditions = [] }: P<'goals'> & { isMinor: boolean; basic?: ProfileData['basic']; conditions?: string[] }) {
   const set = (p: Partial<ProfileData['goals']>) => onChange({ ...v, ...p });
   const scr = v.screening ?? {};
+  const imp = basic?.weightUnit === 'lb';
+  const unit = imp ? 'lb' : 'kg';
+  const show = (kg: number) => Math.round((imp ? kgToLb(kg) : kg) * 10) / 10;
+  const canGoal = !isMinor && !!basic?.weightKg && (v.weightGoal === 'lose' || v.weightGoal === 'gain')
+    && !conditions.some((c) => c === 'eating_disorder' || c === 'pregnant') && !(v.weightGoal === 'lose' && scr.restrictiveHistory);
+  const gc = checkGoalWeight({ direction: v.weightGoal, currentKg: basic?.weightKg, heightCm: basic?.heightCm, goalKg: v.goalWeightKg });
   return (
     <div className="space-y-6">
       <Field label="What would you like to accomplish?" hint="Choose as many as you like."><Chips options={GOALS} value={v.goals} onChange={(g) => set({ goals: g })} /></Field>
@@ -178,7 +185,14 @@ export function GoalsSection({ value: v, onChange, isMinor }: P<'goals'> & { isM
         <Notice tone="brand">Your plan focuses on healthy growth, energy, sport performance and positive habits. FuelWell doesn’t set weight-loss targets or calorie limits for people under 18 — if you have questions about your weight, a doctor or registered dietitian (with a parent or guardian) is the best person to talk to.</Notice>
       ) : (
         <Field label="Weight management (optional)">
-          <OptionCards options={WEIGHT_GOALS} value={v.weightGoal} onChange={(w) => set({ weightGoal: w })} cols={2} />
+          <OptionCards options={WEIGHT_GOALS} value={v.weightGoal} onChange={(w) => set({ weightGoal: w, goalWeightKg: w === v.weightGoal ? v.goalWeightKg : null })} cols={2} />
+        </Field>
+      )}
+      {canGoal && (
+        <Field label={`Goal weight (${unit})`} hint={gc.healthy ? `A healthy range for your height is ${show(gc.healthy[0])}–${show(gc.healthy[1])} ${unit}.` : undefined}
+          error={v.goalWeightKg && !gc.ok ? gc.message : undefined}>
+          <NumberInput className="max-w-[200px]" step="0.1" value={v.goalWeightKg ? show(v.goalWeightKg) : null} onChange={(n) => set({ goalWeightKg: n === null ? null : imp ? lbToKg(n) : n })} />
+          {v.goalWeightKg && gc.ok && <p className="mt-1.5 text-sm text-muted">About {gc.weeks} weeks at a healthy, gradual pace.</p>}
         </Field>
       )}
       {!isMinor && v.weightGoal === 'lose' && (
@@ -338,5 +352,9 @@ export function validateSection(section: string, d: ProfileData): string | null 
     if (d.schedule.commitments.some((c) => !c.label.trim() || !c.days.length)) return 'Each commitment needs a name and at least one day.';
   }
   if (section === 'athletic' && !d.athletic.equipment.length) return 'Select your equipment (or “No equipment”).';
+  if (section === 'goals' && d.goals.goalWeightKg && (d.goals.weightGoal === 'lose' || d.goals.weightGoal === 'gain')) {
+    const c = checkGoalWeight({ direction: d.goals.weightGoal, currentKg: d.basic.weightKg, heightCm: d.basic.heightCm, goalKg: d.goals.goalWeightKg });
+    if (!c.ok && d.basic.weightKg) return `Goal weight: ${c.message}`;
+  }
   return null;
 }

@@ -44,7 +44,7 @@ export default function ChallengesPage() {
                   <Card key={c.id} className="card-pad">
                     <div className="flex items-start justify-between gap-2">
                       <div><p className="font-medium">{c.name}</p><p className="text-sm text-muted">{c.description}</p></div>
-                      <button className="btn btn-ghost btn-icon h-8 w-8" title="Leave challenge" onClick={() => leave(c.id)}><X className="h-4 w-4" /></button>
+                      <button className="btn btn-ghost btn-icon h-8 w-8" title="Leave challenge" aria-label={`Leave challenge: ${c.name}`} onClick={() => leave(c.id)}><X className="h-4 w-4" /></button>
                     </div>
                     <div className="mt-3 flex items-center justify-between text-xs text-muted"><span>{c.progress}/{c.target}</span><span>Ends {fmtDate(c.endDate)}</span></div>
                     <Bar value={c.progress} max={c.target} className="mt-1" />

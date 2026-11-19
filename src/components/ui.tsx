@@ -1,6 +1,6 @@
 'use client';
 import clsx from 'clsx';
-import { forwardRef, useEffect, useId, useState } from 'react';
+import { createContext, forwardRef, useContext, useEffect, useId, useState } from 'react';
 import { LoaderCircle, X, Eye, EyeOff } from 'lucide-react';
 
 export const cx = clsx;
@@ -94,25 +94,38 @@ export function Badge({ tone = 'neutral', children, className }: { tone?: 'neutr
 }
 
 // ───────── Form ─────────
+/** Links a Field's label, hint and error to the control inside it (for screen readers). */
+const FieldCtx = createContext<{ id: string; describedBy?: string; invalid: boolean } | null>(null);
+function useFieldProps(p: { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: React.AriaAttributes['aria-invalid'] }) {
+  const f = useContext(FieldCtx);
+  return { id: p.id ?? f?.id, 'aria-describedby': p['aria-describedby'] ?? f?.describedBy, 'aria-invalid': p['aria-invalid'] ?? (f?.invalid || undefined) };
+}
+
 export function Field({ label, hint, error, children, className, optional }: { label?: React.ReactNode; hint?: React.ReactNode; error?: string | null; children: React.ReactNode; className?: string; optional?: boolean }) {
+  const id = useId();
+  const msgId = `${id}-msg`;
+  const hasMsg = Boolean(error || hint);
   return (
-    <div className={className}>
-      {label && <label className="label">{label}{optional && <span className="ml-1 font-normal text-faint">(optional)</span>}</label>}
-      {children}
-      {error ? <p className="mt-1 text-xs text-danger">{error}</p> : hint ? <p className="hint">{hint}</p> : null}
-    </div>
+    <FieldCtx.Provider value={{ id, describedBy: hasMsg ? msgId : undefined, invalid: Boolean(error) }}>
+      <div className={className}>
+        {label && <label htmlFor={id} className="label">{label}{optional && <span className="ml-1 font-normal text-muted">(optional)</span>}</label>}
+        {children}
+        {error ? <p id={msgId} className="mt-1 text-xs text-danger" role="alert">{error}</p> : hint ? <p id={msgId} className="hint">{hint}</p> : null}
+      </div>
+    </FieldCtx.Provider>
   );
 }
 
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...p }, ref) {
-  return <input ref={ref} className={cx('input', className)} {...p} />;
+  return <input ref={ref} className={cx('input', className)} {...p} {...useFieldProps(p)} />;
 });
 
 export function PasswordInput(p: React.InputHTMLAttributes<HTMLInputElement>) {
   const [show, setShow] = useState(false);
+  const fp = useFieldProps(p);
   return (
     <div className="relative">
-      <input {...p} type={show ? 'text' : 'password'} className={cx('input pr-11', p.className)} />
+      <input {...p} {...fp} type={show ? 'text' : 'password'} className={cx('input pr-11', p.className)} />
       <button type="button" onClick={() => setShow(!show)} className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted hover:bg-subtle hover:text-ink" aria-label={show ? 'Hide password' : 'Show password'}>
         {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
       </button>
@@ -122,7 +135,7 @@ export function PasswordInput(p: React.InputHTMLAttributes<HTMLInputElement>) {
 
 export function Select({ options, className, placeholder, ...p }: React.SelectHTMLAttributes<HTMLSelectElement> & { options: { value: string; label: string }[]; placeholder?: string }) {
   return (
-    <select className={cx('input', className)} {...p}>
+    <select className={cx('input', className)} {...p} {...useFieldProps(p)}>
       {placeholder && <option value="">{placeholder}</option>}
       {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
@@ -130,7 +143,7 @@ export function Select({ options, className, placeholder, ...p }: React.SelectHT
 }
 
 export function Textarea({ className, ...p }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cx('input', className)} {...p} />;
+  return <textarea className={cx('input', className)} {...p} {...useFieldProps(p)} />;
 }
 
 export function NumberInput({ value, onChange, className, ...p }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: number | null | undefined; onChange: (v: number | null) => void }) {
@@ -141,7 +154,7 @@ export function NumberInput({ value, onChange, className, ...p }: Omit<React.Inp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
   return (
-    <input inputMode="decimal" className={cx('input tabular', className)} value={text} {...p}
+    <input inputMode="decimal" className={cx('input tabular', className)} value={text} {...p} {...useFieldProps(p)}
       onChange={(e) => {
         const t = e.target.value.replace(',', '.');
         if (!/^\d*\.?\d*$/.test(t)) return;

@@ -104,7 +104,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
           <div className="hidden text-sm text-muted md:block">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
           <div className="flex items-center gap-1">{bell}</div>
         </header>
-        <main className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-12 md:pt-6">{children}</main>
+        <main id="main" className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-12 md:pt-6">{children}</main>
       </div>
 
       {/* Phones: floating pill navigation + round quick-add button */}

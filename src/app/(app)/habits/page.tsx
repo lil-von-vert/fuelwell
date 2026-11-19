@@ -50,7 +50,7 @@ export default function HabitsPage() {
                 <div key={h.key} className="flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-subtle">
                   <button onClick={() => set(h.key, !s.done)} className={cx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition', s.done ? 'border-brand bg-brand text-white' : 'border-line hover:border-brand')} aria-label={`${s.done ? 'Uncheck' : 'Check'} ${h.label}`}>{s.done && <Check className="h-4 w-4" />}</button>
                   <div className="min-w-0 flex-1"><p className="text-sm font-medium">{h.label}</p><p className="text-xs text-muted">{s.note ?? h.hint}{s.auto ? ' · automatic' : ' · checked by you'}</p></div>
-                  {!s.auto && <button className="btn btn-ghost btn-icon h-8 w-8" title="Reset to automatic" onClick={() => set(h.key, null)}><RotateCcw className="h-3.5 w-3.5" /></button>}
+                  {!s.auto && <button className="btn btn-ghost btn-icon h-8 w-8" title="Reset to automatic" aria-label="Reset to automatic" onClick={() => set(h.key, null)}><RotateCcw className="h-3.5 w-3.5" /></button>}
                 </div>
               );
             })}

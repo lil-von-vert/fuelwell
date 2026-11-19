@@ -66,6 +66,7 @@ export async function loadContext(userId: string) {
     equipment: parseJson<string[]>(p?.equipment, ['none']),
     goals: parseJson<string[]>(p?.goals, []),
     weightGoal: isMinor ? 'none' : (p?.weightGoal ?? 'none'),
+    goalWeightKg: isMinor ? null : (p?.goalWeightKg ?? null),
     screening: parseJson<Record<string, boolean>>(p?.screening, {}),
     householdSize: p?.householdSize ?? 1,
     hydrationGoalOverride: p?.hydrationGoalMl ?? null,

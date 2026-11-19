@@ -24,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={inter.variable}>
       <body className="min-h-dvh font-sans">
+        <a href="#main" className="skip-link">Skip to content</a>
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

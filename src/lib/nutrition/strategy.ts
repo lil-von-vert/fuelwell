@@ -75,6 +75,22 @@ export function ruleStrategy(ctx: UserCtx, t: Targets): Strategy {
     title: 'Hydration',
     points: [`Daily goal: about ${(t.hydrationMl / 1000).toFixed(1)} L of fluids. ${t.hydrationNote}`, training ? 'Drink 400–600 ml in the 2 hours before training and sip during longer sessions.' : 'Spread drinks evenly through the day.'],
   });
+  if (t.goalWeight && t.energy) {
+    const unit = ctx.units.weight;
+    const show = (kg: number) => (unit === 'lb' ? `${Math.round(kg * 2.20462)} lb` : `${Math.round(kg * 10) / 10} kg`);
+    const lose = ctx.weightGoal === 'lose';
+    sections.unshift({
+      title: 'Your goal weight',
+      points: t.goalWeight.reached
+        ? [`You’ve reached your goal of ${show(t.goalWeight.kg)}. Your daily calories are now set to help you maintain it.`, 'Keep the same balanced meals and regular activity — no need to keep cutting back.']
+        : [
+          `Goal: ${show(t.goalWeight.kg)} (now ${show(ctx.weightKg!)}). At a healthy pace of about ${lose ? '0.5 kg / 1 lb' : '0.25 kg / 0.5 lb'} per week, that’s roughly ${t.goalWeight.weeks} weeks.`,
+          lose ? `Your daily target of about ${t.energy.target.toLocaleString()} kcal is a moderate ${Math.abs(t.energy.adjustment)} kcal below what you burn — never below your resting needs.` : `Your daily target of about ${t.energy.target.toLocaleString()} kcal adds a modest ${t.energy.adjustment} kcal above what you burn.`,
+          lose ? 'Keep protein high and meals filling (vegetables, beans, whole grains) so you stay full and keep your muscle.' : 'Add an extra snack and pair it with strength training so most of the gain is muscle.',
+          'Progress is rarely a straight line — weigh yourself at the same time of day and look at the weekly trend.',
+        ],
+    });
+  }
   if (t.guidance.length) sections.push({ title: ctx.isMinor ? 'Growing & performing' : 'Things to know', points: t.guidance });
 
   const goalsText = ctx.goals.length ? ctx.goals.slice(0, 3).join(', ').replace(/_/g, ' ') : 'overall health';
@@ -92,8 +108,8 @@ export async function generateNutritionPlan(ctx: UserCtx, useAI = true) {
     try {
       const ai = await structured<{ summary: string; sections: { title: string; points: string[] }[] }>({
         system: systemPrompt(ctx, 'You are FuelWell’s nutrition planning assistant. Write a personalised nutrition strategy for the user.'),
-        content: `Write the user's personalised nutrition strategy. Use these computed targets (do not change the numbers${ctx.isMinor ? '; this user is a minor so DO NOT mention calories or macro gram targets' : ''}): ${JSON.stringify({ energy: targets.energy, macros: targets.macros, hydrationMl: targets.hydrationMl, weightManagement: targets.weightManagement })}.
-Include sections: daily structure tied to their schedule; protein sources they actually eat; fiber & produce; pre- and post-workout fuel tied to their training times and sports; hydration; recovery; any cautions from their health info (encourage professional guidance, never diagnose). 4–7 sections, 2–4 concise points each, every point specific to this user.`,
+        content: `Write the user's personalised nutrition strategy. Use these computed targets (do not change the numbers${ctx.isMinor ? '; this user is a minor so DO NOT mention calories or macro gram targets' : ''}): ${JSON.stringify({ energy: targets.energy, macros: targets.macros, hydrationMl: targets.hydrationMl, weightManagement: targets.weightManagement, goalWeight: targets.goalWeight, currentWeightKg: ctx.isMinor ? undefined : ctx.weightKg })}.
+${targets.goalWeight ? `The user has a goal weight of ${targets.goalWeight.kg} kg (now ${ctx.weightKg} kg; ${targets.goalWeight.reached ? 'goal reached — focus on maintaining' : `about ${targets.goalWeight.weeks} weeks at a gradual, healthy pace`}). Start with a section titled "Your goal weight" explaining how the plan gets them there safely and sustainably (filling, protein-rich meals; no crash dieting, skipped meals or extreme restriction). Use the user's weight unit (${ctx.units.weight}).\n` : ''}Include sections: daily structure tied to their schedule; protein sources they actually eat; fiber & produce; pre- and post-workout fuel tied to their training times and sports; hydration; recovery; any cautions from their health info (encourage professional guidance, never diagnose). 4–7 sections, 2–4 concise points each, every point specific to this user.`,
         tool: {
           name: 'nutrition_strategy', description: 'Personalised nutrition strategy',
           input_schema: { type: 'object', properties: { summary: { type: 'string' }, sections: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, points: { type: 'array', items: { type: 'string' } } }, required: ['title', 'points'] } } }, required: ['summary', 'sections'] },

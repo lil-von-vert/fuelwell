@@ -5,6 +5,7 @@ import { Camera, ImagePlus, Loader2, RefreshCw, TriangleAlert, X, Check, Pencil,
 import { api, changed, useApi } from '@/lib/client';
 import { Button, ErrorBox, Input, Loading, NumberInput } from '@/components/ui';
 import { useToast } from '@/components/toast';
+import { ReportButton } from '@/components/report-button';
 
 type Est = { calories: number; protein: number; carbs: number; fat: number; fiber: number };
 type ScanItem = {
@@ -208,10 +209,10 @@ export default function ScannerPage() {
                   ))}
                 </div>
               </div>
-              <p className="mt-2 text-center text-xs text-muted">AI estimate from your photo</p>
+              <p className="mt-2 flex items-center justify-center gap-2 text-xs text-muted">AI estimate from your photo · <ReportButton kind="scan" excerpt={JSON.stringify({ meal: result.meal_name, items: result.items.map((i) => ({ name: i.name, kcal: i.estimate?.calories })) })} /></p>
             </>
           ) : (
-            <p className="mt-2 text-muted">{result.items.map((i) => i.name).join(' · ')}</p>
+            <p className="mt-2 text-muted">{result.items.map((i) => i.name).join(' · ')} <ReportButton kind="scan" excerpt={JSON.stringify({ meal: result.meal_name, items: result.items.map((i) => i.name) })} /></p>
           )}
 
           {warning && <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-danger"><TriangleAlert className="h-4 w-4 shrink-0" />{warning}</p>}

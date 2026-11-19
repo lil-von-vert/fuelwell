@@ -3,6 +3,9 @@ import { redirect } from 'next/navigation';
 import { Camera, CalendarDays, Droplet, Dumbbell, ChartColumn, ShoppingBasket, Sparkles, ShieldCheck, Flame, PartyPopper } from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth';
 import { Logo } from '@/components/logo';
+import { LegalLinks } from '@/components/legal';
+import { CookieNotice } from '@/components/cookie-notice';
+import { LEGAL } from '@/lib/legal';
 
 const FEATURES = [
   { icon: CalendarDays, title: 'A meal plan that fits your life', text: 'Built from your schedule, training days, allergies, budget and the foods you actually like — with a reason for every meal.' },
@@ -25,12 +28,12 @@ export default async function Landing() {
           <Link href="/signup" className="btn btn-primary">Get started</Link>
         </nav>
       </header>
-      <main>
+      <main id="main">
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6 sm:pt-16">
           <div className="max-w-3xl">
             <span className="badge bg-brand-soft text-brand-ink"><Sparkles className="h-3 w-3" /> Personal nutrition & fitness, powered by AI</span>
             <h1 className="mt-5 text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">Eat well, train smart, and build habits that last.</h1>
-            <p className="mt-5 max-w-2xl text-lg text-muted">FuelWell learns your routine, preferences and goals, then plans your meals, workouts and hydration — and helps you track it all in seconds.</p>
+            <p className="mt-5 max-w-2xl text-lg text-muted">FuelWell uses your routine, preferences and goals to plan your meals, workouts and hydration — and helps you track them quickly. Free, for ages 13 and up.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/signup" className="btn btn-primary btn-lg">Create your free account</Link>
               <Link href="/login" className="btn btn-secondary btn-lg">I already have an account</Link>
@@ -52,9 +55,11 @@ export default async function Landing() {
           </div>
         </section>
       </main>
-      <footer className="border-t border-line py-8 text-center text-xs text-muted">
-        FuelWell provides general wellness information and is not a substitute for medical advice. · <Link href="/privacy" className="hover:text-ink">Privacy policy</Link>
+      <footer className="border-t border-line px-4 py-8 text-center text-sm text-muted">
+        <LegalLinks />
+        <p className="mx-auto mt-3 max-w-xl text-xs">FuelWell gives general nutrition and fitness information for people aged 13+. It is not medical advice — talk to a doctor or registered dietitian about your health. © {new Date().getFullYear()} {LEGAL.operator}.</p>
       </footer>
+      <CookieNotice />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { Bot, MessageSquarePlus, Send, Trash2, TriangleAlert, User, History } fr
 import { api, useApi } from '@/lib/client';
 import { Button, Card, Loading, Notice, PageHeader, cx } from '@/components/ui';
 import { useToast } from '@/components/toast';
+import { ReportButton } from '@/components/report-button';
 
 type Msg = { id?: string; role: 'user' | 'assistant'; content: string };
 const SUGGESTIONS = ['What should I eat for breakfast?', 'Give me a quick lunch idea.', 'What can I eat before my workout?', 'What should I eat after training?', 'Give me a healthy recipe using chicken and rice.', 'What can I order at a restaurant?', 'What are some high-fiber foods?', 'Help me plan my grocery shopping.', 'What meals can I prepare in 15 minutes?', 'What are alternatives to Greek yogurt?'];
@@ -123,7 +124,7 @@ export default function AssistantPage() {
               <div key={i} className={cx('flex gap-3', m.role === 'user' && 'flex-row-reverse')}>
                 <div className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-full', m.role === 'user' ? 'bg-brand-soft text-brand' : 'bg-score-soft text-score')}>{m.role === 'user' ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}</div>
                 <div className={cx('max-w-[85%] rounded-2xl px-4 py-2.5', m.role === 'user' ? 'bg-brand text-white' : 'bg-subtle')}>
-                  {m.role === 'assistant' ? (m.content ? <Markdown text={m.content} /> : <span className="inline-flex gap-1 py-2"><span className="h-2 w-2 animate-bounce rounded-full bg-faint" /><span className="h-2 w-2 animate-bounce rounded-full bg-faint [animation-delay:.15s]" /><span className="h-2 w-2 animate-bounce rounded-full bg-faint [animation-delay:.3s]" /></span>) : <p className="whitespace-pre-wrap text-[15px]">{m.content}</p>}
+                  {m.role === 'assistant' ? (m.content ? <><Markdown text={m.content} />{!(streaming && i === msgs.length - 1) && <ReportButton kind="assistant" excerpt={m.content} className="-mb-1 -ml-2 mt-1" />}</> : <span className="inline-flex gap-1 py-2"><span className="h-2 w-2 animate-bounce rounded-full bg-faint" /><span className="h-2 w-2 animate-bounce rounded-full bg-faint [animation-delay:.15s]" /><span className="h-2 w-2 animate-bounce rounded-full bg-faint [animation-delay:.3s]" /></span>) : <p className="whitespace-pre-wrap text-[15px]">{m.content}</p>}
                 </div>
               </div>
             ))}

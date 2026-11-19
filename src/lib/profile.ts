@@ -11,6 +11,7 @@ import { getWeekPlan } from './fitness';
 import { syncWeekList } from './grocery';
 import { addDays, ageOn, todayIn } from './shared/dates';
 import { ensureCatalog } from './engagement';
+import { checkGoalWeight } from './shared/weight';
 
 const hm = z.string().regex(/^\d{2}:\d{2}$/);
 const hmOpt = hm.nullable().optional().or(z.literal('').transform(() => null));
@@ -40,6 +41,7 @@ export const sectionSchemas = {
     goals: z.array(z.string().max(30)).max(20), weightGoal: z.enum(['none', 'maintain', 'lose', 'gain']),
     screening: z.record(z.boolean()).optional().default({}), householdSize: z.number().int().min(1).max(12),
     hydrationGoalMl: z.number().int().min(500).max(6000).nullable().optional(),
+    goalWeightKg: z.number().min(25).max(350).nullable().optional(),
   }),
   food: z.object({
     meats: z.array(z.string().max(20)).max(20), vegetarian: z.boolean(), vegan: z.boolean(), eggs: z.boolean(), dairy: z.boolean(), yogurt: z.boolean(),
@@ -87,7 +89,7 @@ export async function readProfile(userId: string) {
       runs: p?.runs ?? false, teamSports: p?.teamSports ?? false, walksRegularly: p?.walksRegularly ?? false, fitnessExperience: p?.fitnessExperience ?? '', athleteLevel: p?.athleteLevel ?? 'beginner',
       dailyDemand: p?.dailyDemand ?? 'low', sleepHours: p?.sleepHours ?? 8, exerciseTimeAvail: p?.exerciseTimeAvail ?? 45, equipment: parseJson<string[]>(p?.equipment, []).length ? parseJson<string[]>(p?.equipment, []) : ['none'],
     },
-    goals: { goals: parseJson<string[]>(p?.goals, []), weightGoal: p?.weightGoal ?? 'none', screening: parseJson<Record<string, boolean>>(p?.screening, {}), householdSize: p?.householdSize ?? 1, hydrationGoalMl: p?.hydrationGoalMl ?? null },
+    goals: { goals: parseJson<string[]>(p?.goals, []), weightGoal: p?.weightGoal ?? 'none', screening: parseJson<Record<string, boolean>>(p?.screening, {}), householdSize: p?.householdSize ?? 1, hydrationGoalMl: p?.hydrationGoalMl ?? null, goalWeightKg: p?.goalWeightKg ?? null },
     food: {
       meats: parseJson<string[]>(fp?.meats, ['chicken', 'turkey', 'beef', 'fish', 'salmon', 'tuna']), vegetarian: fp?.vegetarian ?? false, vegan: fp?.vegan ?? false, eggs: fp?.eggs ?? true,
       dairy: fp?.dairy ?? true, yogurt: fp?.yogurt ?? true, milk: fp?.milk ?? true, cheese: fp?.cheese ?? true, plantProtein: fp?.plantProtein ?? true,
@@ -140,7 +142,21 @@ export async function saveSection(userId: string, section: Section, raw: unknown
     }
     case 'goals': {
       const g = d as z.infer<typeof sectionSchemas.goals>;
-      const data = { goals: JSON.stringify(g.goals), weightGoal: g.weightGoal, screening: JSON.stringify(g.screening ?? {}), householdSize: g.householdSize, ...(g.hydrationGoalMl !== undefined ? { hydrationGoalMl: g.hydrationGoalMl } : {}) };
+      // Goal weight: adults with a lose/gain goal only, and only within a healthy range for their height.
+      let goalWeightKg: number | null | undefined = undefined;
+      if (g.goalWeightKg !== undefined) {
+        const [u, p] = await Promise.all([db.user.findUniqueOrThrow({ where: { id: userId }, select: { dateOfBirth: true } }), db.profile.findUnique({ where: { userId } })]);
+        const adult = ageOn(u.dateOfBirth, todayIn(p?.timezone ?? 'UTC')) >= 18;
+        if (!adult || (g.weightGoal !== 'lose' && g.weightGoal !== 'gain') || g.goalWeightKg === null) goalWeightKg = null;
+        else {
+          const c = checkGoalWeight({ direction: g.weightGoal, currentKg: p?.weightKg, heightCm: p?.heightCm, goalKg: g.goalWeightKg });
+          const unchanged = p?.goalWeightKg != null && Math.abs(p.goalWeightKg - g.goalWeightKg) < 0.05;
+          // A goal the user just entered must be healthy; an old goal that no longer fits (e.g. weight changed) is cleared.
+          if (!c.ok && !unchanged) throw new HttpError(400, c.message);
+          goalWeightKg = c.ok ? Math.round(g.goalWeightKg * 10) / 10 : null;
+        }
+      } else if (g.weightGoal !== 'lose' && g.weightGoal !== 'gain') goalWeightKg = null;
+      const data = { goals: JSON.stringify(g.goals), weightGoal: g.weightGoal, screening: JSON.stringify(g.screening ?? {}), householdSize: g.householdSize, ...(g.hydrationGoalMl !== undefined ? { hydrationGoalMl: g.hydrationGoalMl } : {}), ...(goalWeightKg !== undefined ? { goalWeightKg } : {}) };
       await db.profile.upsert({ where: { userId }, create: { userId, ...data }, update: data });
       break;
     }

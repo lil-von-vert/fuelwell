@@ -15,6 +15,9 @@ const schema = z
     dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'is required'),
     timezone: z.string().max(64).optional(),
     remember: z.boolean().optional(),
+    acceptTerms: z.literal(true, { errorMap: () => ({ message: 'Please agree to the Terms of Service and Privacy Policy.' }) }),
+    healthConsent: z.literal(true, { errorMap: () => ({ message: 'Please give consent for your health details to be used for your plan.' }) }),
+    guardianConsent: z.boolean().optional(),
   })
   .refine((d) => d.password === d.confirmPassword, { message: 'Passwords do not match', path: ['confirmPassword'] });
 
@@ -26,6 +29,7 @@ export const POST = route(async (req) => {
   const age = ageOn(d.dateOfBirth, todayIn(d.timezone || 'UTC'));
   if (age < 13) throw new HttpError(400, 'You must be at least 13 years old to create an account.');
   if (age > 120 || d.dateOfBirth > todayIn('UTC')) throw new HttpError(400, 'Please enter a valid date of birth.');
+  if (age < 18 && !d.guardianConsent) throw new HttpError(400, 'Please confirm a parent or guardian has agreed to you using FuelWell.');
   const username = d.username.toLowerCase();
   const email = d.email.toLowerCase();
   const clash = await db.user.findFirst({ where: { OR: [{ username }, { email }] }, select: { username: true, email: true } });
@@ -35,6 +39,7 @@ export const POST = route(async (req) => {
   const user = await db.user.create({
     data: {
       firstName: d.firstName, lastName: d.lastName, username, email, passwordHash: await hashPassword(d.password), dateOfBirth: new Date(d.dateOfBirth + 'T00:00:00Z'),
+      termsAcceptedAt: new Date(), healthConsentAt: new Date(), guardianConsentAt: age < 18 ? new Date() : null,
       profile: { create: { timezone: d.timezone || 'UTC' } },
       settings: { create: {} },
     },
