@@ -12,7 +12,7 @@ export default function Support() {
         <ul>
           <li><b>Service:</b> FuelWell — nutrition and fitness planning app</li>
           <li><b>Operated by:</b> {LEGAL.operator}</li>
-          {LEGAL.country && <li><b>Country:</b> {LEGAL.country}</li>}
+          {LEGAL.country && <li><b>Country:</b> {LEGAL.country.replace(/^the\s+/i, '')}</li>}
           {LEGAL.email && <li><b>Email:</b> <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a></li>}
         </ul>
       </S>
