@@ -1,6 +1,7 @@
 'use client';
 import clsx from 'clsx';
 import { createContext, forwardRef, useContext, useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { LoaderCircle, X, Eye, EyeOff } from 'lucide-react';
 
 export const cx = clsx;
@@ -238,10 +239,11 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
       document.body.style.overflow = prev;
     };
   }, [open, onClose]);
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
   const w = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-4xl' }[size];
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true">
+  // Rendered into <body> so it always sits above the floating phone navigation.
+  return createPortal(
+    <div className="fixed inset-0 z-[55] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
       <div className={cx('relative flex max-h-[92dvh] w-full animate-fade-up flex-col rounded-t-3xl bg-surface shadow-pop sm:rounded-2xl', w)}>
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
@@ -251,7 +253,8 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3 safe-bottom">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

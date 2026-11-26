@@ -17,7 +17,7 @@ export default function Privacy() {
       <S title="Why we use it">
         <ul>
           <li>To create your meal, workout and hydration plans and show your progress (the service you asked for).</li>
-          <li>To keep you safe — for example, removing foods you’re allergic to and turning off calorie targets and fasting for under-18s.</li>
+          <li>To keep you safe — for example, removing foods you’re allergic to and turning off weight-loss goals and fasting for under-18s.</li>
           <li>To keep your account secure and to answer support requests and reports.</li>
         </ul>
         <p>Health information is a special type of personal data. We use it <b>only with your explicit consent</b>, given when you sign up, and only to personalise FuelWell. You can withdraw consent by deleting your account.</p>
@@ -49,7 +49,7 @@ export default function Privacy() {
         </ul>
       </S>
       <S title="Children and teens">
-        <p>FuelWell is not for children under 13, and we don’t knowingly collect their data — if we learn we have, we delete it. Teens aged 13–17 need a parent or guardian’s agreement and get age-appropriate guidance with no calorie targets, weight-loss goals or fasting tools.</p>
+        <p>FuelWell is not for children under 13, and we don’t knowingly collect their data — if we learn we have, we delete it. Teens aged 13–17 need a parent or guardian’s agreement and get age-appropriate guidance: they can see the calories and nutrients they eat next to an amount for healthy growth, but never weight-loss goals, calorie cuts or fasting tools.</p>
       </S>
       <S title="Security">
         <p>Data is encrypted in transit (HTTPS). Passwords are hashed, sessions use random tokens stored as hashes, connected-app tokens are encrypted, and every request is checked so you can only see your own data. No system is perfectly secure, but we work to protect your information.</p>

@@ -19,7 +19,7 @@ export const GET = withCtx(async (_req, ctx) => {
     .map((m) => ({ id: m!.id, name: m!.name, category: m!.category, timesLogged: m!.timesLogged }));
   const mealOut = (m: (typeof meals)[number]) => ({ id: m.id, name: m.name, category: m.category, timesLogged: m.timesLogged, isFavorite: m.isFavorite, isRecipe: m.isRecipe, itemCount: parseJson<{ items?: unknown[] }>(m.meal, {}).items?.length ?? 1 });
   const frequentBy = (cat: string) => meals.filter((m) => m.category === cat && m.timesLogged >= 2).slice(0, 5).map(mealOut);
-  const strip = (f: (typeof foods)[number]) => ({ ...f, groups: parseJson<string[]>(f.groups, []), ...(ctx.isMinor ? { calories: null, protein: null, carbs: null, fat: null, fiber: null } : {}) });
+  const strip = (f: (typeof foods)[number]) => ({ ...f, groups: parseJson<string[]>(f.groups, []) });
   return json({
     recent,
     favorites: meals.filter((m) => m.isFavorite).map(mealOut),

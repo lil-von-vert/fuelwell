@@ -44,3 +44,29 @@ export const POST = withCtx(async (req, ctx) => {
   await afterChange(ctx);
   return json({ ok: true, id: l.id });
 });
+
+// PUT /api/hydration { totalMl } — set the day's total (used for "remove a glass" and typing your own amount).
+// Adds the difference as a new log, or takes it off the most recent logs, so the history stays intact.
+export const PUT = withCtx(async (req, ctx) => {
+  const d = await body(req, z.object({ totalMl: z.number().min(0).max(20000), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }));
+  const date = d.date ?? ctx.today;
+  if (date > ctx.today) throw new HttpError(400, 'You can’t log water for a future day.');
+  const target = Math.round(d.totalMl);
+  const logs = await db.hydrationLog.findMany({ where: { userId: ctx.userId, date }, orderBy: { loggedAt: 'desc' } });
+  const current = logs.reduce((s, l) => s + l.amountMl, 0);
+  if (target > current) {
+    await db.hydrationLog.create({ data: { userId: ctx.userId, date, amountMl: target - current } });
+  } else if (target < current) {
+    let remove = current - target;
+    const ops = [];
+    for (const l of logs) {
+      if (remove <= 0) break;
+      if (l.amountMl <= remove) { ops.push(db.hydrationLog.delete({ where: { id: l.id } })); remove -= l.amountMl; }
+      else { ops.push(db.hydrationLog.update({ where: { id: l.id }, data: { amountMl: l.amountMl - remove } })); remove = 0; }
+    }
+    await db.$transaction(ops);
+  }
+  await refreshScore(ctx, date);
+  await afterChange(ctx);
+  return json({ ok: true, totalMl: target });
+});

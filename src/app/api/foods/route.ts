@@ -5,8 +5,8 @@ import { HttpError } from '@/lib/auth';
 import { groupsOf, normalizeName } from '@/lib/shared/foods';
 import { RECIPES } from '@/lib/nutrition/recipes';
 
-function hide(ctx: { isMinor: boolean }, f: Record<string, unknown>) {
-  return { ...f, groups: JSON.parse((f.groups as string) || '[]'), ...(ctx.isMinor ? { calories: null, protein: null, carbs: null, fat: null, fiber: null } : {}) };
+function shape(f: Record<string, unknown>) {
+  return { ...f, groups: JSON.parse((f.groups as string) || '[]') };
 }
 
 // GET /api/foods?q=egg — personal food database search, ranked by how often you eat it.
@@ -22,7 +22,7 @@ export const GET = withCtx(async (req, ctx) => {
   const ranked = query ? foods.sort((a, b) => Number(b.normalizedName.startsWith(query)) - Number(a.normalizedName.startsWith(query))) : foods;
   const meals = query ? await db.savedMeal.findMany({ where: { userId: ctx.userId, signature: { contains: query } }, orderBy: { timesLogged: 'desc' }, take: 5 }) : [];
   const library = query ? RECIPES.filter((r) => normalizeName(r.name).includes(query)).slice(0, 4).map((r) => ({ id: r.id, name: r.name })) : [];
-  return json({ foods: ranked.map((f) => hide(ctx, f)), meals: meals.map((m) => ({ id: m.id, name: m.name, category: m.category, timesLogged: m.timesLogged })), library });
+  return json({ foods: ranked.map(shape), meals: meals.map((m) => ({ id: m.id, name: m.name, category: m.category, timesLogged: m.timesLogged })), library });
 });
 
 const foodSchema = z.object({

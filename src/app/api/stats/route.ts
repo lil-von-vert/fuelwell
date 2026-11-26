@@ -30,7 +30,7 @@ export const GET = withCtx(async (req, ctx) => {
     return { date: day, fruit: items.filter((i) => g(i).includes('fruit')).length, veg: items.filter((i) => g(i).includes('vegetable')).length, groups: new Set(items.flatMap(g)).size };
   });
   const loggedDays = new Set(d.entries.map((e) => e.date));
-  const estimates = ctx.isMinor ? null : days.map((day) => {
+  const estimates = days.map((day) => {
     const items = d.entries.filter((e) => e.date === day).flatMap((e) => e.items);
     const withNums = items.filter((i) => i.calories != null);
     if (!withNums.length) return { date: day, kcal: null, protein: null, carbs: null, fat: null, fiber: null, coverage: items.length ? 0 : null };

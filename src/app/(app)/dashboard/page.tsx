@@ -2,28 +2,27 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import {
-  Apple, BookOpen, Camera, ChartColumn, ChefHat, Check, ChevronsUpDown, CalendarDays, Compass, Droplet, Droplets, Dumbbell, Flame, Footprints, Leaf, Lock,
-  Medal, Moon, MoreHorizontal, PartyPopper, Plus, Star, Trophy, UtensilsCrossed, Wheat,
+  Apple, BookOpen, Camera, ChartColumn, ChefHat, CalendarDays, Compass, Droplet, Droplets, Dumbbell, Flame, Leaf,
+  Medal, Minus, Moon, MoreHorizontal, PartyPopper, Pencil, Plus, Star, Trophy, UtensilsCrossed, Wheat, X,
 } from 'lucide-react';
 import { api, changed, useApi } from '@/lib/client';
-import { Button, ErrorBox, Modal, NumberInput, Ring, Skeleton, cx } from '@/components/ui';
-import { MealTile } from '@/components/meal-card';
-import { fmtWater, kgToLb, lbToKg, ML_PER, WATER_UNIT_LABEL, type WaterUnit } from '@/lib/shared/units';
+import { Button, Confirm, ErrorBox, Modal, NumberInput, Ring, Skeleton, cx } from '@/components/ui';
+import { fmtWater, kgToLb, lbToKg, mlTo, toMl, ML_PER, WATER_UNIT_LABEL, type WaterUnit } from '@/lib/shared/units';
+import { QUICK_WORKOUTS, workoutKcal } from '@/lib/shared/burn';
+import { MACROS } from '@/components/meal-result';
 import { useToast } from '@/components/toast';
 
 type Macros = { kcal: number; protein: number; carbs: number; fat: number };
+type Workout = { id: string; type: string; title: string | null; durationMin: number; kcal: number };
 type Dash = {
   today: string; isMinor: boolean; units: { water: WaterUnit };
-  meals: { items: { id: string; slot: string; servings: number; logged: boolean; meal: { name: string; prep: number; event?: unknown; nutrition?: { kcal: number } | null } }[] };
   hydration: { totalMl: number; goalMl: number };
-  intake: null | { eaten: Macros; goal: Macros | null };
-  mealsLoggedToday: number; foodGroupsToday: number;
-  workout: null | { title: string; kind: string; duration: number; completed: boolean };
+  intake: { eaten: Macros; goal: Macros | null; growth: boolean };
   score: { score: number } | null;
-  activity: { burned: number | null; activeMin: number; steps: number | null };
-  weight: null | { kg: number; changeKg: number | null; unit: 'kg' | 'lb'; logged: boolean; goalKg: number | null };
+  activity: { burned: number; steps: number | null; kg: number; workouts: Workout[] };
+  weight: { kg: number | null; changeKg: number | null; unit: 'kg' | 'lb'; logged: boolean; goalKg: number | null };
   fasting: null | { activeSince: string | null; targetHours: number; startInMin: number };
-  fiber: null | { eaten: number; goal: number | null };
+  fiber: { eaten: number; goal: number | null };
   awards: { unlocked: { id: string; name: string; icon: string }[]; total: number };
 };
 
@@ -34,7 +33,7 @@ const AWARD_ICON: Record<string, typeof Star> = {
 
 const fmtDur = (min: number) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, '0')}m`;
 
-/** Colour for "eaten vs. goal": green on track, amber a little over, red well over. */
+/** Colour for "eaten vs. recommended": green on track, amber a little over, red well over (adults only). */
 function intakeColor(value: number, goal: number | null | undefined) {
   if (!goal) return 'rgb(var(--good))';
   const p = value / goal;
@@ -45,7 +44,7 @@ const scoreColor = (s: number) => (s >= 70 ? 'rgb(var(--good))' : s >= 40 ? 'rgb
 function ProgressBar({ value, max, color, label }: { value: number; max: number; color: string; label: string }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
-    <div className="h-2.5 overflow-hidden rounded-full bg-subtle" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={Math.round(max)} aria-valuenow={Math.round(value)}>
+    <div className="h-3 overflow-hidden rounded-full bg-subtle" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={Math.round(max)} aria-valuenow={Math.round(value)}>
       <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: color }} />
     </div>
   );
@@ -57,19 +56,14 @@ function BigCard({ children, className }: { children: React.ReactNode; className
   return <section className={cx('rounded-[32px] bg-surface p-6 shadow-[0_1px_2px_rgb(0_0_0/0.04)]', className)}>{children}</section>;
 }
 
-function Label({ children, onToggle }: { children: React.ReactNode; onToggle?: () => void }) {
-  if (!onToggle) return <p className="text-[17px] font-medium text-muted">{children}</p>;
-  return (
-    <button onClick={onToggle} className="flex items-center gap-1 text-[17px] font-medium text-muted">
-      {children}<ChevronsUpDown className="h-4 w-4" />
-    </button>
-  );
+function Label({ children }: { children: React.ReactNode }) {
+  return <p className="text-[17px] font-medium text-muted">{children}</p>;
 }
 
 function Big({ children, unit, faded }: { children: React.ReactNode; unit?: string; faded?: boolean }) {
   return (
-    <p className={cx('mt-3 font-bold leading-none tracking-tight tabular', faded ? 'text-[40px] text-faint' : 'text-[52px]')}>
-      {children}{unit && <span className="ml-1.5 text-[28px] font-semibold text-faint">{unit}</span>}
+    <p className={cx('mt-3 font-bold leading-none tracking-tight tabular', faded ? 'text-[30px] text-faint' : 'text-[52px]')}>
+      {children}{unit && <span className="ml-1.5 text-[26px] font-semibold text-faint">{unit}</span>}
     </p>
   );
 }
@@ -79,7 +73,7 @@ function Circle({ href, onClick, children, ring, label, busy }: { href?: string;
     ? <Ring value={ring.value} max={ring.max} size={92} stroke={8} color={ring.color ?? 'rgb(var(--ink))'} track="rgb(var(--subtle))">{children}</Ring>
     : <span className="flex h-[92px] w-[92px] items-center justify-center rounded-full bg-subtle">{children}</span>;
   const cls = cx('shrink-0 transition active:scale-95', busy && 'opacity-50');
-  return href ? <Link href={href} aria-label={label} className={cls}>{inner}</Link> : <button onClick={onClick} disabled={busy} aria-label={label} className={cls}>{inner}</button>;
+  return href ? <Link href={href} aria-label={label} className={cls}>{inner}</Link> : <button type="button" onClick={onClick} disabled={busy} aria-label={label} className={cls}>{inner}</button>;
 }
 
 function Footer({ children, href }: { children: React.ReactNode; href: string }) {
@@ -95,111 +89,138 @@ function CenterLink({ href, children }: { href: string; children: React.ReactNod
   return <Link href={href} className="mt-5 flex items-center justify-center gap-2 border-t border-line pt-5 text-[16px] font-semibold">{children}</Link>;
 }
 
+function PillButton({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled}
+      className="flex h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-subtle px-3 text-[14px] font-semibold transition active:scale-[0.98] disabled:opacity-40">
+      {children}
+    </button>
+  );
+}
+
 /* ───────────── cards ───────────── */
 
-function CaloriesCard({ intake }: { intake: NonNullable<Dash['intake']> }) {
-  const [showLeft, setShowLeft] = useState(false);
-  const { eaten, goal } = intake;
-  const left = goal ? goal.kcal - eaten.kcal : null;
-  const macros: { key: keyof Macros; label: string; color: string }[] = [
-    { key: 'carbs', label: 'Carbs', color: 'rgb(var(--carbs))' },
-    { key: 'fat', label: 'Fats', color: 'rgb(var(--fat))' },
-    { key: 'protein', label: 'Protein', color: 'rgb(var(--protein))' },
-  ];
-  const kcalColor = intakeColor(eaten.kcal, goal?.kcal);
+function CaloriesCard({ intake }: { intake: Dash['intake'] }) {
+  const { eaten, goal, growth } = intake;
+  const kcalColor = growth ? 'rgb(var(--good))' : intakeColor(eaten.kcal, goal?.kcal);
+  const left = goal ? goal.kcal - eaten.kcal : 0;
   return (
     <BigCard>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <Label onToggle={goal ? () => setShowLeft((v) => !v) : undefined}>{showLeft && left != null ? (left < 0 ? 'Calories over' : 'Calories left') : 'Calories eaten'}</Label>
-          <Big>{(showLeft && left != null ? Math.abs(left) : eaten.kcal).toLocaleString()}</Big>
+          <Label>Calories eaten</Label>
+          <Big>{eaten.kcal.toLocaleString()}</Big>
+          {goal && <p className="mt-2 text-[15px] text-muted tabular">of {goal.kcal.toLocaleString()} kcal</p>}
         </div>
-        <Circle href="/journal?add=1" label="Log food" ring={{ value: eaten.kcal, max: goal?.kcal ?? 1, color: kcalColor }}><Plus className="h-8 w-8" strokeWidth={2.25} /></Circle>
+        <Circle href="/log" label="Log food" ring={{ value: eaten.kcal, max: goal?.kcal ?? 1, color: kcalColor }}><Plus className="h-8 w-8" strokeWidth={2.25} /></Circle>
       </div>
       {goal && (
-        <div className="mt-6">
-          <ProgressBar value={eaten.kcal} max={goal.kcal} color={kcalColor} label="Calories eaten compared with your daily goal" />
-          <div className="mt-2 flex justify-between text-[14px] text-muted tabular">
-            <span><b className="font-semibold text-ink">{eaten.kcal.toLocaleString()}</b> / {goal.kcal.toLocaleString()} kcal</span>
-            <span>{left != null && left >= 0 ? `${left.toLocaleString()} left` : `${Math.abs(left ?? 0).toLocaleString()} over`}</span>
-          </div>
+        <div className="mt-5">
+          <ProgressBar value={eaten.kcal} max={goal.kcal} color={kcalColor} label="Calories eaten compared with your recommended amount" />
+          {!growth && <p className="mt-2 text-right text-[14px] text-muted tabular">{left >= 0 ? `${left.toLocaleString()} left` : `${Math.abs(left).toLocaleString()} over`}</p>}
         </div>
       )}
-      <div className="mt-6 grid grid-cols-3 gap-5">
-        {macros.map((m) => (
-          <div key={m.key} className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[15px] font-medium text-muted"><span className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} aria-hidden />{m.label}</p>
-            <div className="mt-2.5"><ProgressBar value={eaten[m.key]} max={goal?.[m.key] ?? 0} color={m.color} label={`${m.label} eaten compared with your daily goal`} /></div>
-            <p className="mt-2.5 text-[15px] font-semibold tabular">{eaten[m.key]}<span className="font-normal text-muted">{goal ? ` / ${goal[m.key]}g` : 'g'}</span></p>
+      <div className="mt-6 space-y-5">
+        {MACROS.map((m) => (
+          <div key={m.key}>
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="flex items-center gap-2 text-[16px] font-semibold"><span className="h-3 w-3 rounded-full" style={{ background: m.color }} aria-hidden />{m.label} eaten</p>
+              <p className="text-[16px] font-bold tabular">{eaten[m.key]}g{goal && <span className="font-normal text-muted"> / {goal[m.key]}g</span>}</p>
+            </div>
+            <div className="mt-2"><ProgressBar value={eaten[m.key]} max={goal?.[m.key] ?? 0} color={m.color} label={`${m.label} eaten compared with your recommended amount`} /></div>
           </div>
         ))}
       </div>
-      <Footer href={goal ? '/meals?tab=plan' : '/settings?section=basic'}>{goal ? `Recommended: ${goal.kcal.toLocaleString()} kcal a day` : 'Add height & weight for your recommended intake'}</Footer>
-      {goal && <p className="-mt-1 text-[13px] text-muted">Worked out from your age, body, activity and goals.</p>}
+      <Footer href={goal ? '/journal' : '/settings?section=basic'}>
+        {goal ? <>{growth ? 'For healthy growth' : 'Recommended for you'}: <b className="font-semibold text-ink">{goal.kcal.toLocaleString()} kcal</b> a day</> : 'Add your height and weight to see your recommended amounts'}
+      </Footer>
     </BigCard>
   );
 }
 
-function BalanceCard({ meals, groups }: { meals: number; groups: number }) {
+function AddWorkoutModal({ open, onClose, kg, today }: { open: boolean; onClose: () => void; kg: number; today: string }) {
+  const toast = useToast();
+  const [type, setType] = useState<string>(QUICK_WORKOUTS[0].value);
+  const [min, setMin] = useState<number | null>(30);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) { setType(QUICK_WORKOUTS[0].value); setMin(30); } }, [open]);
+  const est = min && min > 0 ? workoutKcal(type, min, kg) : 0;
+  async function save() {
+    if (!min || min < 1 || min > 900) return toast.error('Add how many minutes (1–900).');
+    setBusy(true);
+    try {
+      await api('/api/workouts', { body: { date: today, type, durationMin: Math.round(min) } });
+      toast.success(`Workout added · about ${est.toLocaleString()} kcal`);
+      changed();
+      onClose();
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  }
   return (
-    <BigCard>
-      <div className="flex items-start justify-between gap-4">
-        <div><Label>Meals logged</Label><Big>{meals}</Big></div>
-        <Circle href="/journal?add=1" label="Log food" ring={{ value: groups, max: 8 }}><Plus className="h-8 w-8" strokeWidth={2.25} /></Circle>
-      </div>
-      <Footer href="/journal">Food groups today: {groups} of 8</Footer>
-    </BigCard>
-  );
-}
-
-function ActivityCard({ d }: { d: Dash }) {
-  const minor = d.isMinor;
-  const [showMin, setShowMin] = useState(minor);
-  const a = d.activity;
-  const w = d.workout;
-  return (
-    <BigCard>
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <Label onToggle={minor ? undefined : () => setShowMin((v) => !v)}>{showMin ? 'Active minutes' : 'Calories burned'}</Label>
-          {showMin || a.burned == null ? <Big unit="min">{a.activeMin}</Big> : <Big unit="est.">{a.burned.toLocaleString()}</Big>}
-        </div>
-        <Circle href="/activity?log=1" label="Log workout"><Plus className="h-8 w-8" strokeWidth={2.25} /></Circle>
-      </div>
-      <div className="mt-6 flex items-center justify-between gap-4">
-        <div>
-          <p className="text-[16px] font-medium text-muted">Steps</p>
-          <p className="mt-1 text-[22px] font-bold tabular">{a.steps != null ? a.steps.toLocaleString() : '—'}</p>
-        </div>
-        <Link href="/integrations" aria-label="Add steps" className="shrink-0">
-          <Ring value={a.steps ?? 0} max={10000} size={64} stroke={6} color="rgb(var(--score))" track="rgb(var(--subtle))"><Footprints className="h-6 w-6" aria-hidden /></Ring>
-        </Link>
-      </div>
-      <Footer href="/activity">{w ? (w.kind === 'rest' ? 'Today: rest day' : `${w.completed ? 'Done' : 'Today'}: ${w.title} · ${w.duration} min`) : 'No workout planned'}</Footer>
-    </BigCard>
-  );
-}
-
-function MealPlanCard({ d }: { d: Dash }) {
-  const items = d.meals.items.filter((m) => !m.meal.event);
-  if (!items.length) return null;
-  return (
-    <BigCard>
-      <Label>Meal plan</Label>
-      <div className="mt-2 divide-y divide-line">
-        {items.map((m) => (
-          <Link key={m.id} href="/meals" className="flex items-center gap-4 py-4 last:pb-0">
-            <span className="relative shrink-0">
-              <MealTile slot={m.slot} className="h-[68px] w-[68px] rounded-full" />
-              {m.logged && <span className="absolute -right-0.5 -top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink text-white ring-2 ring-surface"><Check className="h-3.5 w-3.5" /></span>}
-            </span>
-            <span className="min-w-0">
-              <span className="block text-[18px] font-semibold leading-snug">{m.meal.name}</span>
-              <span className="mt-0.5 block text-[15px] text-muted">{m.meal.nutrition && !d.isMinor ? `${Math.round(m.meal.nutrition.kcal * m.servings)} kcal • ` : ''}{m.meal.prep} min</span>
-            </span>
-          </Link>
+    <Modal open={open} onClose={onClose} title="Add workout" size="sm"
+      footer={<Button variant="primary" size="lg" className="w-full" loading={busy} onClick={save}>Add workout</Button>}>
+      <p className="text-[15px] font-semibold">What did you do?</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {QUICK_WORKOUTS.map((w) => (
+          <button key={w.value} type="button" onClick={() => setType(w.value)} aria-pressed={type === w.value}
+            className={cx('rounded-full px-3.5 py-2 text-[15px] font-medium ring-1 transition', type === w.value ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:bg-subtle')}>
+            {w.label}
+          </button>
         ))}
       </div>
+      <p className="mt-5 text-[15px] font-semibold">How long?</p>
+      <div className="mt-2 grid grid-cols-5 gap-2">
+        {[15, 30, 45, 60, 90].map((n) => (
+          <button key={n} type="button" onClick={() => setMin(n)} aria-pressed={min === n}
+            className={cx('h-11 rounded-full text-[15px] font-medium ring-1 transition', min === n ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line hover:bg-subtle')}>
+            {n}
+          </button>
+        ))}
+      </div>
+      <div className="relative mt-2">
+        <NumberInput aria-label="Minutes" value={min} onChange={setMin} min={1} max={900} className="h-12 pr-14 text-lg font-semibold" />
+        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted">min</span>
+      </div>
+      <p className="mt-5 rounded-2xl bg-subtle px-4 py-3 text-center text-[15px]">Calories burned: <b className="text-[20px] tabular">≈ {est.toLocaleString()}</b> kcal</p>
+    </Modal>
+  );
+}
+
+function ExerciseCard({ d }: { d: Dash }) {
+  const toast = useToast();
+  const a = d.activity;
+  const [open, setOpen] = useState(false);
+  const [del, setDel] = useState<Workout | null>(null);
+  async function remove() {
+    if (!del) return;
+    try { await api(`/api/workouts/${del.id}`, { method: 'DELETE' }); setDel(null); toast.success('Workout removed'); changed(); } catch (e) { toast.error((e as Error).message); }
+  }
+  const nameOf = (w: Workout) => w.title || QUICK_WORKOUTS.find((q) => q.value === w.type)?.label || w.type;
+  return (
+    <BigCard>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0"><Label>Calories burned</Label><Big unit="kcal">{a.burned.toLocaleString()}</Big></div>
+        <Circle onClick={() => setOpen(true)} label="Add workout"><Plus className="h-8 w-8" strokeWidth={2.25} /></Circle>
+      </div>
+      <div className="mt-5">
+        {a.workouts.length ? (
+          <ul className="divide-y divide-line">
+            {a.workouts.map((w) => (
+              <li key={w.id} className="flex items-center gap-3 py-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-subtle"><Dumbbell className="h-5 w-5" aria-hidden /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[16px] font-semibold">{nameOf(w)}</span>
+                  <span className="block text-[14px] text-muted tabular">{w.durationMin} min · about {w.kcal.toLocaleString()} kcal</span>
+                </span>
+                <button type="button" onClick={() => setDel(w)} aria-label={`Remove ${nameOf(w)}`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-subtle"><X className="h-5 w-5" /></button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-[15px] text-muted">No workouts yet today. Tap + to add one.</p>}
+        {a.steps != null && <p className="mt-3 text-[15px] text-muted">Steps today: <b className="font-semibold text-ink tabular">{a.steps.toLocaleString()}</b></p>}
+      </div>
+      <Footer href="/activity">Estimated from your workouts</Footer>
+      <AddWorkoutModal open={open} onClose={() => setOpen(false)} kg={a.kg} today={d.today} />
+      <Confirm open={!!del} onClose={() => setDel(null)} onConfirm={remove} title="Remove this workout?" text={del ? `${nameOf(del)} · ${del.durationMin} min` : ''} confirmLabel="Remove" danger />
     </BigCard>
   );
 }
@@ -217,28 +238,66 @@ function Glass({ full, plus }: { full: boolean; plus?: boolean }) {
 function WaterCard({ d }: { d: Dash }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [edit, setEdit] = useState(false);
+  const [val, setVal] = useState<number | null>(null);
   const unit = d.units.water;
+  const total = d.hydration.totalMl;
   const glassMl = unit === 'oz' || unit === 'cup' ? 8 * ML_PER.oz : 250;
+  const glassLabel = unit === 'oz' || unit === 'cup' ? '8 oz' : '250 ml';
   const count = Math.min(18, Math.max(6, Math.ceil(d.hydration.goalMl / glassMl / 6) * 6));
-  const filled = Math.floor(d.hydration.totalMl / glassMl + 0.01);
-  async function addGlass() {
+  const filled = Math.floor(total / glassMl + 0.01);
+
+  async function run(p: Promise<unknown>) {
     setBusy(true);
-    try { await api('/api/hydration', { body: { amountMl: Math.round(glassMl) } }); changed(); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+    try { await p; changed(); return true; } catch (e) { toast.error((e as Error).message); return false; } finally { setBusy(false); }
   }
+  const addGlass = () => run(api('/api/hydration', { body: { amountMl: Math.round(glassMl) } }));
+  const removeGlass = () => run(api('/api/hydration', { method: 'PUT', body: { totalMl: Math.max(0, Math.round(total - glassMl)) } }));
+  function openEdit() {
+    const v = mlTo(total, unit);
+    setVal(unit === 'ml' ? Math.round(v) : unit === 'l' ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10);
+    setEdit(true);
+  }
+  async function saveEdit() {
+    if (val == null || val < 0) return toast.error('Enter how much you drank today.');
+    const ml = toMl(val, unit);
+    if (ml > 20000) return toast.error('That’s more than 20 litres — please check the number.');
+    if (await run(api('/api/hydration', { method: 'PUT', body: { totalMl: ml } }))) setEdit(false);
+  }
+
   return (
     <BigCard>
       <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0"><Label>Water</Label><Big unit={WATER_UNIT_LABEL[unit]}>{fmtWater(d.hydration.totalMl, unit, false)}</Big></div>
-        <Circle onClick={addGlass} busy={busy} label="Add a glass of water" ring={{ value: d.hydration.totalMl, max: d.hydration.goalMl, color: 'rgb(var(--water))' }}><Plus className="h-8 w-8" strokeWidth={2.25} /></Circle>
+        <div className="min-w-0">
+          <Label>Water</Label>
+          <button type="button" onClick={openEdit} className="text-left" aria-label={`${fmtWater(total, unit)} drunk today. Tap to change the amount`}>
+            <Big unit={WATER_UNIT_LABEL[unit]}>{fmtWater(total, unit, false)}</Big>
+            <span className="mt-2 flex items-center gap-1 text-[14px] text-muted"><Pencil className="h-3.5 w-3.5" aria-hidden />Tap to change</span>
+          </button>
+        </div>
+        <Circle onClick={addGlass} busy={busy} label={`Add a glass of water (${glassLabel})`} ring={{ value: total, max: d.hydration.goalMl, color: 'rgb(var(--water))' }}><Plus className="h-8 w-8" strokeWidth={2.25} /></Circle>
       </div>
       <div className="mt-6 grid grid-cols-6 gap-x-4 gap-y-4">
         {Array.from({ length: count }, (_, i) => (
-          <button key={i} onClick={i >= filled ? addGlass : undefined} disabled={busy} aria-label={i >= filled ? 'Add a glass' : 'Glass drunk'} className={cx('transition', i >= filled && 'active:scale-95')}>
+          <button key={i} type="button" onClick={i >= filled ? addGlass : removeGlass} disabled={busy} aria-label={i >= filled ? 'Add a glass' : 'Remove a glass'} className="transition active:scale-95">
             <Glass full={i < filled} plus={i === filled} />
           </button>
         ))}
       </div>
-      <Footer href="/hydration">Goal: {fmtWater(d.hydration.goalMl, unit)}</Footer>
+      <div className="mt-5 grid grid-cols-2 gap-2">
+        <PillButton onClick={removeGlass} disabled={busy || total <= 0}><Minus className="h-4 w-4" aria-hidden />Remove glass</PillButton>
+        <PillButton onClick={openEdit} disabled={busy}><Pencil className="h-4 w-4" aria-hidden />Type amount</PillButton>
+      </div>
+      <Footer href="/hydration">Goal: {fmtWater(d.hydration.goalMl, unit)} · 1 glass = {glassLabel}</Footer>
+      <Modal open={edit} onClose={() => setEdit(false)} title="Water today" size="sm"
+        footer={<Button variant="primary" size="lg" className="w-full" loading={busy} onClick={saveEdit}>Save</Button>}>
+        <label htmlFor="water-total" className="text-[15px] font-semibold">How much have you drunk today?</label>
+        <div className="relative mt-2">
+          <NumberInput id="water-total" value={val} onChange={setVal} min={0} step="any" autoFocus className="h-14 pr-16 text-2xl font-semibold"
+            onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); }} />
+          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted">{WATER_UNIT_LABEL[unit]}</span>
+        </div>
+      </Modal>
     </BigCard>
   );
 }
@@ -256,7 +315,7 @@ function FastingCard({ f }: { f: NonNullable<Dash['fasting']> }) {
   return (
     <BigCard>
       <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0"><Label>Fasting</Label>{f.activeSince ? <Big>{fmtDur(elapsed)}</Big> : <Big faded>Ready to start?</Big>}</div>
+        <div className="min-w-0"><Label>Fasting · optional</Label>{f.activeSince ? <Big>{fmtDur(elapsed)}</Big> : <Big faded>Ready to start?</Big>}</div>
         <Circle onClick={toggle} busy={busy} label={f.activeSince ? 'End fast' : 'Start fast'}><span className="text-[17px] font-extrabold tracking-tight">{f.activeSince ? 'END' : 'START'}</span></Circle>
       </div>
       <div className="mt-6">
@@ -297,19 +356,24 @@ function ScoreCard({ d }: { d: Dash }) {
   );
 }
 
-function FiberCard({ f }: { f: NonNullable<Dash['fiber']> }) {
+function FiberCard({ f, growth }: { f: Dash['fiber']; growth: boolean }) {
   return (
     <BigCard>
       <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0"><Label>Fiber</Label>{f.eaten > 0 ? <Big unit="g">{f.eaten}</Big> : <Big faded>Daily level</Big>}</div>
+        <div className="min-w-0">
+          <Label>Fiber eaten</Label>
+          <Big unit="g">{f.eaten}</Big>
+          {f.goal && <p className="mt-2 text-[15px] text-muted tabular">of {f.goal} g</p>}
+        </div>
         <Ring value={f.eaten} max={f.goal ?? 30} size={92} stroke={8} color="rgb(var(--fiber))" track="rgb(var(--subtle))"><Wheat className="h-7 w-7" aria-hidden /></Ring>
       </div>
-      <CenterLink href="/stats">{f.goal ? `Goal: ${f.goal} g · View your fiber intake` : 'View your fiber intake'}</CenterLink>
+      {f.goal && <div className="mt-5"><ProgressBar value={f.eaten} max={f.goal} color="rgb(var(--fiber))" label="Fiber eaten compared with your recommended amount" /></div>}
+      <CenterLink href="/stats">{f.goal ? `${growth ? 'For healthy growth' : 'Recommended for you'}: ${f.goal} g a day` : 'View your fiber intake'}</CenterLink>
     </BigCard>
   );
 }
 
-function WeightCard({ w, today }: { w: NonNullable<Dash['weight']>; today: string }) {
+function WeightCard({ w, today, teen }: { w: Dash['weight']; today: string; teen: boolean }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [val, setVal] = useState<number | null>(null);
@@ -317,7 +381,7 @@ function WeightCard({ w, today }: { w: NonNullable<Dash['weight']>; today: strin
   const show = (kg: number) => Math.round((w.unit === 'lb' ? kgToLb(kg) : kg) * 10) / 10;
   const unitLabel = w.unit === 'lb' ? 'lbs' : 'kg';
   async function save() {
-    if (!val) return;
+    if (!val || val <= 0) return toast.error('Enter your weight.');
     setBusy(true);
     try {
       await api('/api/progress', { body: { date: today, weightKg: Math.round((w.unit === 'lb' ? lbToKg(val) : val) * 10) / 10 } });
@@ -325,28 +389,31 @@ function WeightCard({ w, today }: { w: NonNullable<Dash['weight']>; today: strin
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
   const ch = w.changeKg != null ? show(Math.abs(w.changeKg)) : null;
+  const footer = teen || ch == null || ch === 0
+    ? (w.logged ? 'Tap + to update your weight' : 'Tap + to log your weight')
+    : `${w.changeKg! < 0 ? 'Down' : 'Up'} ${ch} ${unitLabel} since you started logging`;
   return (
     <BigCard>
       <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0"><Label>Weight</Label><Big unit={unitLabel}>{show(w.kg).toFixed(1)}</Big></div>
-        <Circle onClick={() => { setVal(show(w.kg)); setOpen(true); }} label="Log weight"><Plus className="h-8 w-8" strokeWidth={2.25} /></Circle>
+        <div className="min-w-0"><Label>Weight</Label>{w.kg != null ? <Big unit={unitLabel}>{show(w.kg).toFixed(1)}</Big> : <Big faded>Not logged</Big>}</div>
+        <Circle onClick={() => { setVal(w.kg != null ? show(w.kg) : null); setOpen(true); }} label="Log weight"><Plus className="h-8 w-8" strokeWidth={2.25} /></Circle>
       </div>
-      {w.goalKg != null && (() => {
+      {w.kg != null && w.goalKg != null && (() => {
         const toGo = Math.round(Math.abs(show(w.kg) - show(w.goalKg)) * 10) / 10;
         const start = w.changeKg != null ? w.kg - w.changeKg : w.kg;
-        const total = Math.abs(start - w.goalKg);
-        const done = Math.min(total, Math.max(0, total - Math.abs(w.kg - w.goalKg)));
+        const totalKg = Math.abs(start - w.goalKg);
+        const done = Math.min(totalKg, Math.max(0, totalKg - Math.abs(w.kg - w.goalKg)));
         return (
           <div className="mt-6">
-            <ProgressBar value={total ? done : 0} max={total || 1} color="rgb(var(--good))" label="Progress towards your goal weight" />
+            <ProgressBar value={totalKg ? done : 0} max={totalKg || 1} color="rgb(var(--good))" label="Progress towards your goal weight" />
             <p className="mt-2 text-[14px] text-muted tabular">{toGo < 0.1 ? 'Goal weight reached — nice work!' : <><b className="font-semibold text-ink">{toGo} {unitLabel}</b> to your goal of {show(w.goalKg).toFixed(1)} {unitLabel}</>}</p>
           </div>
         );
       })()}
-      <Footer href="/stats">{ch != null && ch > 0 ? `${w.changeKg! < 0 ? 'Down' : 'Up'} ${ch} ${unitLabel} since you started logging` : w.logged ? 'Keep logging to see your trend' : 'Tap + to log today’s weight'}</Footer>
+      <Footer href="/stats">{footer}</Footer>
       <Modal open={open} onClose={() => setOpen(false)} title="Log weight" size="sm"
-        footer={<Button variant="primary" className="w-full" loading={busy} onClick={save}>Save</Button>}>
-        <div className="relative"><NumberInput value={val} onChange={setVal} step="0.1" className="h-14 pr-12 text-2xl font-semibold" autoFocus /><span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted">{unitLabel}</span></div>
+        footer={<Button variant="primary" size="lg" className="w-full" loading={busy} onClick={save}>Save</Button>}>
+        <div className="relative"><NumberInput aria-label={`Weight in ${unitLabel}`} value={val} onChange={setVal} step="0.1" className="h-14 pr-12 text-2xl font-semibold" autoFocus /><span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted">{unitLabel}</span></div>
       </Modal>
     </BigCard>
   );
@@ -362,17 +429,16 @@ export default function Dashboard() {
       {/* soft backdrop so the white cards stand out */}
       <div className="fixed inset-0 -z-10 bg-[rgb(238_238_238)]" aria-hidden />
       {error ? <ErrorBox message={error} onRetry={() => reload()} /> : !d ? (
-        <div className="space-y-3"><Skeleton className="h-72 rounded-[32px]" /><Skeleton className="h-60 rounded-[32px]" /><Skeleton className="h-60 rounded-[32px]" /></div>
+        <div className="space-y-3"><Skeleton className="h-96 rounded-[32px]" /><Skeleton className="h-60 rounded-[32px]" /><Skeleton className="h-60 rounded-[32px]" /></div>
       ) : (
         <div className="space-y-3">
-          {d.intake ? <CaloriesCard intake={d.intake} /> : <BalanceCard meals={d.mealsLoggedToday} groups={d.foodGroupsToday} />}
-          <ActivityCard d={d} />
-          <MealPlanCard d={d} />
+          <CaloriesCard intake={d.intake} />
+          <ExerciseCard d={d} />
           <WaterCard d={d} />
           {d.fasting && <FastingCard f={d.fasting} />}
           <ScoreCard d={d} />
-          {d.fiber && <FiberCard f={d.fiber} />}
-          {d.weight && <WeightCard w={d.weight} today={d.today} />}
+          <FiberCard f={d.fiber} growth={d.intake.growth} />
+          <WeightCard w={d.weight} today={d.today} teen={d.isMinor} />
         </div>
       )}
     </div>

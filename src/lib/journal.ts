@@ -39,7 +39,7 @@ export const entrySchema = z.object({
 export type EntryInput = z.infer<typeof entrySchema>;
 
 function clean(ctx: UserCtx, v?: number | null) {
-  // Nutrition numbers are stored for everyone (they can be useful later) but only displayed to adults.
+  // Nutrition numbers are stored and shown for everyone (teens never get deficits or weight-loss goals).
   void ctx;
   return v ?? null;
 }

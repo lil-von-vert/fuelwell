@@ -157,10 +157,10 @@ export function MyFoods({ isMinor }: { isMinor: boolean }) {
                 <p className="truncate text-sm font-medium">{f.name}{f.brand && <span className="font-normal text-muted"> · {f.brand}</span>}</p>
                 <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
                   {f.servingSize ? `${f.servingSize} ${f.servingUnit ?? ''}` : 'No serving size'}
-                  {!isMinor && f.calories != null && <span>· {Math.round(f.calories)} kcal</span>}
+                  {f.calories != null && <span>· {Math.round(f.calories)} kcal</span>}
                   {f.timesLogged ? <span>· logged {f.timesLogged}×</span> : null}
                   {f.isCustom && <Badge>Custom</Badge>}
-                  {!isMinor && <EstimateTag source={f.nutritionSource} />}
+                  <EstimateTag source={f.nutritionSource} />
                 </p>
               </div>
               <button className="btn btn-ghost btn-icon" aria-label="Edit" onClick={() => setEdit(f)}><Pencil className="h-4 w-4" /></button>

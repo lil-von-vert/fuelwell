@@ -99,7 +99,7 @@ export function LogMealModal({ open, initial, defaultDate, isMinor, onClose, onS
         <div>
           <div className="mb-1.5 flex items-center justify-between">
             <p className="label mb-0">Foods</p>
-            {!isMinor && <button type="button" className="text-xs text-brand" onClick={() => setShowNums(!showNums)}>{showNums ? 'Hide nutrition' : 'Add nutrition info'}</button>}
+            {<button type="button" className="text-xs text-brand" onClick={() => setShowNums(!showNums)}>{showNums ? 'Hide nutrition' : 'Add nutrition info'}</button>}
           </div>
           <div className="space-y-3">
             {e.items.map((it, i) => (
@@ -114,7 +114,7 @@ export function LogMealModal({ open, initial, defaultDate, isMinor, onClose, onS
                   <Input placeholder="Unit" value={it.unit ?? ''} onChange={(x) => upd(i, { unit: x.target.value })} />
                   <Input placeholder="Portion note (e.g. 1 bowl)" value={it.portion ?? ''} onChange={(x) => upd(i, { portion: x.target.value })} />
                 </div>
-                {showNums && !isMinor && (
+                {showNums && (
                   <div className="mt-2 grid grid-cols-5 gap-2">
                     {(['calories', 'protein', 'carbs', 'fat', 'fiber'] as const).map((k) => (
                       <div key={k}><p className="mb-0.5 text-[10px] uppercase tracking-wide text-faint">{k === 'calories' ? 'kcal' : `${k} g`}</p>
@@ -122,7 +122,7 @@ export function LogMealModal({ open, initial, defaultDate, isMinor, onClose, onS
                     ))}
                   </div>
                 )}
-                {it.nutritionSource !== 'none' && !isMinor && it.calories != null && <div className="mt-2"><EstimateTag source={it.nutritionSource} /></div>}
+                {it.nutritionSource !== 'none' && it.calories != null && <div className="mt-2"><EstimateTag source={it.nutritionSource} /></div>}
               </div>
             ))}
           </div>

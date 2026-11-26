@@ -5,7 +5,8 @@ import { fastingEligibility } from '@/lib/fasting';
 import { ensureDay } from '@/lib/nutrition/planner';
 import { dayView } from '@/lib/meals-view';
 import { getWeekPlan } from '@/lib/fitness';
-import { computeTargets, hydrationGoalForDay } from '@/lib/nutrition/targets';
+import { hydrationGoalForDay, recommendedIntake } from '@/lib/nutrition/targets';
+import { workoutKcal } from '@/lib/shared/burn';
 import { encouragement, habitDays, HABITS, loadRange, refreshScore, streaks } from '@/lib/tracking';
 import { upcomingToday } from '@/lib/reminders';
 import { autoGenerate } from '@/lib/report';
@@ -36,45 +37,44 @@ export const GET = withCtx(async (_req, ctx) => {
   ]);
   const nextEvent = await db.specialEvent.findFirst({ where: { userId: ctx.userId, date: { gte: ctx.today } }, orderBy: { date: 'asc' } });
 
-  // Today's intake vs. recommended daily intake (adults only — minors never get calorie or macro targets).
-  let intake: null | { eaten: { kcal: number; protein: number; carbs: number; fat: number }; goal: null | { kcal: number; protein: number; carbs: number; fat: number }; estimated: boolean } = null;
-  if (!ctx.isMinor) {
-    const items = data.entries.filter((e) => e.date === ctx.today).flatMap((e) => e.items);
-    const sum = (k: 'calories' | 'protein' | 'carbs' | 'fat') => Math.round(items.reduce((s, i) => s + (i[k] ?? 0), 0));
-    const t = computeTargets(ctx);
-    intake = {
-      eaten: { kcal: sum('calories'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat') },
-      goal: t.energy && t.macros ? { kcal: t.energy.target, protein: t.macros.proteinG, carbs: t.macros.carbsG, fat: t.macros.fatG } : null,
-      estimated: items.some((i) => i.calories != null),
-    };
-  }
-  // Activity: steps (from manual entry or a connected app) and an estimated burn from logged workouts.
+  // Today's intake next to the recommended daily amount worked out from the sign-up answers.
+  // Adults: their personal targets. Teens: an amount for healthy growth (never a deficit).
+  const todayItems = data.entries.filter((e) => e.date === ctx.today).flatMap((e) => e.items);
+  const sum = (k: 'calories' | 'protein' | 'carbs' | 'fat' | 'fiber') => Math.round(todayItems.reduce((s, i) => s + (i[k] ?? 0), 0));
+  const rec = recommendedIntake(ctx);
+  const intake = {
+    eaten: { kcal: sum('calories'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat') },
+    goal: rec ? { kcal: rec.kcal, protein: rec.protein, carbs: rec.carbs, fat: rec.fat } : null,
+    growth: rec?.growth ?? ctx.isMinor,
+  };
+  const fiber = { eaten: sum('fiber'), goal: rec?.fiber ?? null };
+
+  // Exercise: an estimated burn from today's logged workouts (plus steps from a connected app).
   const stepsToday = Math.max(0, ...data.activity.filter((a) => a.date === ctx.today).map((a) => a.steps ?? 0)) || null;
-  const activeMin = todayLogs.reduce((s, w) => s + w.durationMin, 0);
-  const kg = ctx.weightKg ?? 70;
-  const burned = Math.round(todayLogs.reduce((s, w) => s + metFor(w.type, w.effort) * kg * (w.durationMin / 60), 0) + (stepsToday ?? 0) * 0.04 * (kg / 70));
+  const kg = ctx.weightKg ?? 60;
+  const workouts = todayLogs.map((w) => ({ id: w.id, type: w.type, title: w.title, durationMin: w.durationMin, kcal: workoutKcal(w.type, w.durationMin, kg, w.effort) }));
+  const burned = workouts.reduce((s, w) => s + w.kcal, 0) + Math.round((stepsToday ?? 0) * 0.04 * (kg / 70));
 
   // Weight: latest logged measurement, else the profile weight.
+  const fastingOk = fastingEligibility(ctx).allowed;
   const [weights, fastingSessions, achievements, achievementTotal] = await Promise.all([
-    ctx.isMinor ? Promise.resolve([]) : db.progressEntry.findMany({ where: { userId: ctx.userId, weightKg: { not: null } }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], take: 60, select: { date: true, weightKg: true } }),
-    fastingEligibility(ctx).allowed ? db.fastingSession.findMany({ where: { userId: ctx.userId }, orderBy: { startAt: 'desc' }, take: 1 }) : Promise.resolve([]),
+    db.progressEntry.findMany({ where: { userId: ctx.userId, weightKg: { not: null } }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], take: 60, select: { date: true, weightKg: true } }),
+    fastingOk ? db.fastingSession.findMany({ where: { userId: ctx.userId }, orderBy: { startAt: 'desc' }, take: 1 }) : Promise.resolve([]),
     db.userAchievement.findMany({ where: { userId: ctx.userId }, orderBy: { unlockedAt: 'desc' }, take: 4, include: { achievement: true } }),
     db.achievement.count(),
   ]);
   const currentKg = weights[0]?.weightKg ?? ctx.weightKg;
   const firstKg = weights.length > 1 ? weights[weights.length - 1].weightKg : null;
 
-  // Fasting card only for eligible adults who have used the tracker before (never promoted to others).
+  // Optional fasting card: adults the fasting tool is safe for (never under-18s or flagged health conditions).
   let fasting: null | { activeSince: string | null; targetHours: number; startInMin: number } = null;
-  if (fastingSessions.length) {
+  if (fastingOk) {
     const last = fastingSessions[0];
     const nowMin = hmToMin(ctx.nowHM) ?? 0;
     const lastMeal = data.entries.filter((e) => e.date === ctx.today).map((e) => hmToMin(e.time) ?? 0).reduce((a, b) => Math.max(a, b), 0);
     const start = Math.max((hmToMin(ctx.schedule.dinnerTime) ?? 1110) + 60, lastMeal + 30);
-    fasting = { activeSince: last.endAt ? null : last.startAt.toISOString(), targetHours: last.targetHours ?? 12, startInMin: Math.max(0, start - nowMin) };
+    fasting = { activeSince: last && !last.endAt ? last.startAt.toISOString() : null, targetHours: last?.targetHours ?? 12, startInMin: Math.max(0, start - nowMin) };
   }
-
-  const fiber = ctx.isMinor ? null : { eaten: Math.round(data.entries.filter((e) => e.date === ctx.today).flatMap((e) => e.items).reduce((s, i) => s + (i.fiber ?? 0), 0)), goal: computeTargets(ctx).macros?.fiberG ?? null };
 
   const foodGroupsToday =new Set(data.entries.filter((e) => e.date === ctx.today).flatMap((e) => e.items.flatMap((i) => JSON.parse(i.groups || '[]') as string[]))).size;
 
@@ -93,18 +93,10 @@ export const GET = withCtx(async (_req, ctx) => {
     upcoming, unread, activeChallenges,
     latestReport: latestReport ? { weekStart: latestReport.weekStart } : null,
     nextEvent: nextEvent ? { id: nextEvent.id, name: nextEvent.name, date: nextEvent.date } : null,
-    activity: { burned: ctx.isMinor ? null : burned, activeMin, steps: stepsToday },
-    weight: ctx.isMinor || currentKg == null ? null : { kg: currentKg, changeKg: firstKg != null ? currentKg - firstKg : null, unit: ctx.units.weight, logged: weights.length > 0, goalKg: ctx.weightGoal === 'lose' || ctx.weightGoal === 'gain' ? ctx.goalWeightKg : null },
+    activity: { burned, steps: stepsToday, kg, workouts },
+    weight: { kg: currentKg, changeKg: currentKg != null && firstKg != null ? currentKg - firstKg : null, unit: ctx.units.weight, logged: weights.length > 0, goalKg: ctx.weightGoal === 'lose' || ctx.weightGoal === 'gain' ? ctx.goalWeightKg : null },
     fasting,
     fiber,
     awards: { unlocked: achievements.map((a) => ({ id: a.achievementId, name: a.achievement.name, icon: a.achievement.icon })), total: achievementTotal },
   });
 });
-
-/** Rough MET values by workout type (estimate only; shown as "estimated" in the app). */
-function metFor(type: string, effort: number | null) {
-  const t = type.toLowerCase();
-  const base = /run|jog/.test(t) ? 9.8 : /cycl|bike/.test(t) ? 7.5 : /swim/.test(t) ? 8 : /hiit|interval|circuit/.test(t) ? 8 : /walk|hike/.test(t) ? 3.8
-    : /yoga|stretch|mobility|pilates/.test(t) ? 2.8 : /sport|soccer|football|basket|tennis|martial|box/.test(t) ? 7 : /strength|weight|lift|gym/.test(t) ? 5 : 5;
-  return effort ? base * (0.7 + effort * 0.06) : base;
-}

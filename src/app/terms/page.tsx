@@ -8,7 +8,7 @@ export default function Terms() {
   return (
     <LegalShell title="Terms of Service" intro={<p>These terms are an agreement between you and {LEGAL.operator} (“we”, “us”) about your use of the FuelWell website and app (“FuelWell”). By creating an account you agree to them. Please read them together with our <Link href="/privacy" className="font-medium text-ink underline">Privacy Policy</Link>.</p>}>
       <S title="1. Who can use FuelWell">
-        <p>You must be at least <b>13 years old</b>. If you are under 18, you confirm that a parent or guardian has agreed to you using FuelWell. Accounts for under-18s never show calorie targets, weight-loss goals or fasting tools.</p>
+        <p>You must be at least <b>13 years old</b>. If you are under 18, you confirm that a parent or guardian has agreed to you using FuelWell. Accounts for under-18s show the calories and nutrients they eat next to an amount for healthy growth, and never show weight-loss goals, calorie cuts or fasting tools.</p>
         <p>You agree to give accurate information and to keep your password private. You’re responsible for activity on your account.</p>
       </S>
       <S title="2. Not medical advice">

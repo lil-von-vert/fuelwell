@@ -73,7 +73,7 @@ export const BOTTOM_NAV: NavItem[] = [
 
 export const QUICK_ADD: NavItem[] = [
   { href: '/scanner', label: 'Scan food', icon: Camera },
-  { href: '/journal?add=1', label: 'Log food', icon: BookOpen },
+  { href: '/log', label: 'Log food', icon: BookOpen },
   { href: '/activity?log=1', label: 'Log exercise', icon: Dumbbell },
   { href: '/hydration', label: 'Water', icon: Droplet },
 ];

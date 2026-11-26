@@ -1,6 +1,7 @@
 'use client';
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, Sparkles, Trash2, Zap, Home, Star, BookOpen } from 'lucide-react';
 import { api, changed, useApi } from '@/lib/client';
 import { Badge, Button, Card, Confirm, Empty, ErrorBox, EstimateTag, Loading, PageHeader, SectionTitle, Tabs, cx } from '@/components/ui';
@@ -20,15 +21,18 @@ function JournalInner() {
   const me = useApi<{ today: string; isMinor: boolean }>('/api/me');
   const [date, setDate] = useState<string | null>(sp.get('date'));
   const [tab, setTab] = useState<'day' | 'calendar' | 'foods'>('day');
-  const [logOpen, setLogOpen] = useState(sp.get('add') === '1');
+  const router = useRouter();
+  const [logOpen, setLogOpen] = useState(false);
+  // Adding food happens on the simple Log food screen; the journal keeps the full editor for changes.
+  useEffect(() => { if (sp.get('add') === '1') router.replace('/log'); }, [sp, router]);
   const [editing, setEditing] = useState<Entry | null>(null);
   useEffect(() => { if (!date && me.data) setDate(me.data.today); }, [date, me.data]);
   if (!me.data || !date) return <Loading />;
   return (
     <div>
-      <PageHeader title="Food Journal" subtitle="Everything you’ve eaten, by day. Edit anything, anytime." actions={<Button variant="primary" size="sm" onClick={() => { setEditing(null); setLogOpen(true); }}><Plus className="h-4 w-4" />Log a meal</Button>} />
+      <PageHeader title="Food Journal" subtitle="Everything you’ve eaten, by day. Edit anything, anytime." actions={<Link href="/log" className="btn btn-primary btn-sm"><Plus className="h-4 w-4" />Log food</Link>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ value: 'day', label: 'Day' }, { value: 'calendar', label: 'Calendar' }, { value: 'foods', label: 'My foods' }]} />
-      {tab === 'day' && <DayJournal date={date} setDate={setDate} today={me.data.today} isMinor={me.data.isMinor} onEdit={(e) => { setEditing(e); setLogOpen(true); }} onAdd={() => { setEditing(null); setLogOpen(true); }} />}
+      {tab === 'day' && <DayJournal date={date} setDate={setDate} today={me.data.today} isMinor={me.data.isMinor} onEdit={(e) => { setEditing(e); setLogOpen(true); }} onAdd={() => router.push('/log')} />}
       {tab === 'calendar' && <CalendarView today={me.data.today} onPick={(d) => { setDate(d); setTab('day'); }} />}
       {tab === 'foods' && <MyFoods isMinor={me.data.isMinor} />}
       <LogMealModal open={logOpen} initial={editing} defaultDate={date} isMinor={me.data.isMinor} onClose={() => setLogOpen(false)} />
@@ -57,12 +61,12 @@ function DayJournal({ date, setDate, today, isMinor, onEdit, onAdd }: { date: st
   }
 
   const totals = useMemo(() => {
-    if (!data || isMinor) return null;
+    if (!data) return null;
     const items = data.entries.flatMap((e) => e.items).filter((i) => i.calories != null);
     if (!items.length) return null;
     const s = (k: 'calories' | 'protein' | 'carbs' | 'fat' | 'fiber') => Math.round(items.reduce((a, i) => a + (i[k] ?? 0), 0));
     return { kcal: s('calories'), protein: s('protein'), carbs: s('carbs'), fat: s('fat'), fiber: s('fiber'), partial: items.length < data.entries.flatMap((e) => e.items).length };
-  }, [data, isMinor]);
+  }, [data]);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
@@ -79,7 +83,7 @@ function DayJournal({ date, setDate, today, isMinor, onEdit, onAdd }: { date: st
         </div>
         {error && <ErrorBox message={error} onRetry={() => reload()} />}
         {!data ? <Loading /> : !data.entries.length ? (
-          <Card><Empty icon={<BookOpen className="h-5 w-5" />} title={`Nothing logged ${date === today ? 'yet today' : 'on this day'}`} text="Log a meal, scan a photo, or tap a recent meal to add it in one step." action={<Button variant="primary" size="sm" onClick={onAdd}><Plus className="h-4 w-4" />Log a meal</Button>} /></Card>
+          <Card><Empty icon={<BookOpen className="h-5 w-5" />} title={`Nothing logged ${date === today ? 'yet today' : 'on this day'}`} text="Log a meal, scan a photo, or tap a recent meal to add it in one step." action={<Button variant="primary" size="sm" onClick={onAdd}><Plus className="h-4 w-4" />Log food</Button>} /></Card>
         ) : (
           <div className="space-y-3">
             {data.entries.slice().sort((a, b) => a.time.localeCompare(b.time)).map((e) => (
@@ -98,8 +102,8 @@ function DayJournal({ date, setDate, today, isMinor, onEdit, onAdd }: { date: st
                       {e.items.map((i) => (
                         <li key={i.id} className="flex flex-wrap items-center gap-x-2">
                           <span>{i.name}{i.quantity ? ` — ${i.quantity} ${i.unit ?? ''}` : ''}{i.portion ? ` (${i.portion})` : ''}</span>
-                          {!isMinor && i.calories != null && <span className="text-xs">{Math.round(i.calories)} kcal</span>}
-                          {!isMinor && i.calories != null && <EstimateTag source={i.nutritionSource} />}
+                          {i.calories != null && <span className="text-xs">{Math.round(i.calories)} kcal</span>}
+                          {i.calories != null && <EstimateTag source={i.nutritionSource} />}
                         </li>
                       ))}
                     </ul>
