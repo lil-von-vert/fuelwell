@@ -51,7 +51,7 @@ Respect all allergies, restrictions, dislikes, budget, cooking time and equipmen
       meals: safe.map((m) => ({
         name: m.name, prep: m.prep, portion: m.portion, benefits: m.benefits, reasons: [m.why], steps: m.steps,
         ingredients: m.ingredients.map((i) => ({ name: i.name, qty: i.qty, unit: i.unit })),
-        nutrition: ctx.isMinor ? null : m.nutrition, aiGenerated: true,
+        nutrition: m.nutrition, aiGenerated: true,
       })),
       removed: meals.length - safe.length,
     });

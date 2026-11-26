@@ -21,7 +21,7 @@ export const GET = withCtx(async (req, ctx) => {
   // Starts-with matches first, then by frequency.
   const ranked = query ? foods.sort((a, b) => Number(b.normalizedName.startsWith(query)) - Number(a.normalizedName.startsWith(query))) : foods;
   const meals = query ? await db.savedMeal.findMany({ where: { userId: ctx.userId, signature: { contains: query } }, orderBy: { timesLogged: 'desc' }, take: 5 }) : [];
-  const library = query ? RECIPES.filter((r) => normalizeName(r.name).includes(query)).slice(0, 4).map((r) => ({ id: r.id, name: r.name })) : [];
+  const library = query ? RECIPES.filter((r) => normalizeName(r.name).includes(query)).slice(0, 4).map((r) => ({ id: r.id, name: r.name, portion: r.portion, kcal: r.nutrition.kcal, carbs: r.nutrition.carbs, fat: r.nutrition.fat, protein: r.nutrition.protein, fiber: r.nutrition.fiber })) : [];
   return json({ foods: ranked.map(shape), meals: meals.map((m) => ({ id: m.id, name: m.name, category: m.category, timesLogged: m.timesLogged })), library });
 });
 

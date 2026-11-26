@@ -16,5 +16,5 @@ export function workoutKcal(type: string, minutes: number, kg: number, effort?: 
 export const QUICK_WORKOUTS = [
   { label: 'Walk', value: 'Walking' }, { label: 'Run', value: 'Running' }, { label: 'Bike', value: 'Cycling' },
   { label: 'Strength', value: 'Strength training' }, { label: 'Sports', value: 'Team sport' }, { label: 'Martial arts', value: 'Martial arts' },
-  { label: 'Swim', value: 'Swimming' }, { label: 'HIIT', value: 'HIIT / conditioning' }, { label: 'Yoga', value: 'Yoga' }, { label: 'Other', value: 'Other' },
+  { label: 'Swim', value: 'Swimming' }, { label: 'HIIT', value: 'HIIT / conditioning' }, { label: 'Yoga', value: 'Yoga' }, { label: 'Mobility', value: 'Mobility / stretching' }, { label: 'Other', value: 'Other' },
 ] as const;

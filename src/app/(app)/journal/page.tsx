@@ -26,7 +26,17 @@ function JournalInner() {
   // Adding food happens on the simple Log food screen; the journal keeps the full editor for changes.
   useEffect(() => { if (sp.get('add') === '1') router.replace('/log'); }, [sp, router]);
   const [editing, setEditing] = useState<Entry | null>(null);
+  const toast = useToast();
   useEffect(() => { if (!date && me.data) setDate(me.data.today); }, [date, me.data]);
+  // /journal?edit=<id> (from the Home food diary) opens that meal straight in the editor.
+  const editId = sp.get('edit');
+  useEffect(() => {
+    if (!editId) return;
+    api<{ entry: Entry & { aiAnalysis?: unknown } }>(`/api/journal/${editId}`)
+      .then(({ entry }) => { const { aiAnalysis: _ai, ...rest } = entry; void _ai; setDate(entry.date); setTab('day'); setEditing(rest); setLogOpen(true); })
+      .catch((e) => toast.error((e as Error).message));
+    router.replace(`/journal${sp.get('date') ? `?date=${sp.get('date')}` : ''}`);
+  }, [editId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!me.data || !date) return <Loading />;
   return (
     <div>

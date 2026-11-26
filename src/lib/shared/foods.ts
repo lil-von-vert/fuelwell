@@ -126,3 +126,11 @@ export const isAnimalNonMeat = (name: string) => /honey|gelatin|whey|casein/.tes
 export function normalizeName(s: string) {
   return s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
+
+/** True when an AI food estimate came back with no numbers at all (only drinks like water may be 0). */
+export function lacksNutrition(items: { groups?: string[]; estimate: { calories: number; protein: number; carbs: number; fat: number } | null }[]) {
+  if (!items.length) return false;
+  const empty = (e: (typeof items)[number]['estimate']) => !e || ((e.calories || 0) <= 0 && (e.protein || 0) <= 0 && (e.carbs || 0) <= 0 && (e.fat || 0) <= 0);
+  const onlyDrinks = items.every((i) => (i.groups ?? []).length > 0 && (i.groups ?? []).every((g) => g === 'beverage'));
+  return !onlyDrinks && items.every((i) => empty(i.estimate));
+}

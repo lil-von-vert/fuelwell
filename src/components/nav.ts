@@ -52,28 +52,21 @@ export const NAV_GROUPS: { title: string | null; items: NavItem[] }[] = [
   },
 ];
 
-/** Short desktop sidebar; everything else lives under "More" (/me). */
+/** Desktop sidebar; everything else lives under "More" (/me). */
 export const SIDEBAR: NavItem[] = [
   { href: '/dashboard', label: 'Home', icon: House },
-  { href: '/meals', label: 'Meals', icon: UtensilsCrossed },
-  { href: '/scanner', label: 'Scan food', icon: Camera },
-  { href: '/journal', label: 'Food log', icon: BookOpen },
+  { href: '/challenges', label: 'Challenges', icon: Trophy },
+  { href: '/stats', label: 'Statistics', icon: ChartColumn },
+  { href: '/log', label: 'Log food', icon: BookOpen },
   { href: '/activity', label: 'Workouts', icon: Dumbbell },
-  { href: '/stats', label: 'Progress', icon: ChartColumn },
+  { href: '/meals', label: 'Meals', icon: UtensilsCrossed },
   { href: '/me', label: 'More', icon: UserRound },
+  { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
-/** Phone: icon-only pill (Scan, food, exercise and water live behind the round + button). */
+/** Phone: three destinations in a floating pill; logging lives behind the round + button. */
 export const BOTTOM_NAV: NavItem[] = [
   { href: '/dashboard', label: 'Home', icon: House },
-  { href: '/meals', label: 'Meals', icon: UtensilsCrossed },
-  { href: '/stats', label: 'Progress', icon: ChartColumn },
-  { href: '/me', label: 'Profile', icon: UserRound },
-];
-
-export const QUICK_ADD: NavItem[] = [
-  { href: '/scanner', label: 'Scan food', icon: Camera },
-  { href: '/log', label: 'Log food', icon: BookOpen },
-  { href: '/activity?log=1', label: 'Log exercise', icon: Dumbbell },
-  { href: '/hydration', label: 'Water', icon: Droplet },
+  { href: '/challenges', label: 'Challenges', icon: Trophy },
+  { href: '/stats', label: 'Statistics', icon: ChartColumn },
 ];

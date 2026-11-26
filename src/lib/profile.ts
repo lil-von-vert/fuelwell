@@ -10,7 +10,7 @@ import { syncReminders } from './reminders';
 import { getWeekPlan } from './fitness';
 import { syncWeekList } from './grocery';
 import { addDays, ageOn, todayIn } from './shared/dates';
-import { ensureCatalog } from './engagement';
+import { ensureCatalog, startChallenges } from './engagement';
 import { checkGoalWeight } from './shared/weight';
 
 const hm = z.string().regex(/^\d{2}:\d{2}$/);
@@ -42,11 +42,13 @@ export const sectionSchemas = {
     screening: z.record(z.boolean()).optional().default({}), householdSize: z.number().int().min(1).max(12),
     hydrationGoalMl: z.number().int().min(500).max(6000).nullable().optional(),
     goalWeightKg: z.number().min(25).max(350).nullable().optional(),
+    goalPace: z.enum(['slow', 'optimal', 'fast']).optional(),
   }),
   food: z.object({
     meats: z.array(z.string().max(20)).max(20), vegetarian: z.boolean(), vegan: z.boolean(), eggs: z.boolean(), dairy: z.boolean(), yogurt: z.boolean(),
     milk: z.boolean(), cheese: z.boolean(), plantProtein: z.boolean(), foodRatings: z.record(z.enum(['like', 'neutral', 'dislike', 'cannot'])),
     extraLikes: str(500).nullable().optional(), extraDislikes: str(500).nullable().optional(),
+    dietStyle: z.enum(['balanced', 'vegetarian', 'vegan', 'paleo', 'keto', 'high_protein', 'low_carb']).optional(),
   }),
   meals: z.object({
     mealsPerDay: z.number().int().min(1).max(8), mealStyle: z.enum(['three', 'smaller']), eatsBreakfast: z.boolean(), bringsLunch: z.boolean(),
@@ -89,11 +91,12 @@ export async function readProfile(userId: string) {
       runs: p?.runs ?? false, teamSports: p?.teamSports ?? false, walksRegularly: p?.walksRegularly ?? false, fitnessExperience: p?.fitnessExperience ?? '', athleteLevel: p?.athleteLevel ?? 'beginner',
       dailyDemand: p?.dailyDemand ?? 'low', sleepHours: p?.sleepHours ?? 8, exerciseTimeAvail: p?.exerciseTimeAvail ?? 45, equipment: parseJson<string[]>(p?.equipment, []).length ? parseJson<string[]>(p?.equipment, []) : ['none'],
     },
-    goals: { goals: parseJson<string[]>(p?.goals, []), weightGoal: p?.weightGoal ?? 'none', screening: parseJson<Record<string, boolean>>(p?.screening, {}), householdSize: p?.householdSize ?? 1, hydrationGoalMl: p?.hydrationGoalMl ?? null, goalWeightKg: p?.goalWeightKg ?? null },
+    goals: { goals: parseJson<string[]>(p?.goals, []), weightGoal: p?.weightGoal ?? 'none', screening: parseJson<Record<string, boolean>>(p?.screening, {}), householdSize: p?.householdSize ?? 1, hydrationGoalMl: p?.hydrationGoalMl ?? null, goalWeightKg: p?.goalWeightKg ?? null, goalPace: (p?.goalPace ?? 'optimal') as 'slow' | 'optimal' | 'fast' },
     food: {
       meats: parseJson<string[]>(fp?.meats, ['chicken', 'turkey', 'beef', 'fish', 'salmon', 'tuna']), vegetarian: fp?.vegetarian ?? false, vegan: fp?.vegan ?? false, eggs: fp?.eggs ?? true,
       dairy: fp?.dairy ?? true, yogurt: fp?.yogurt ?? true, milk: fp?.milk ?? true, cheese: fp?.cheese ?? true, plantProtein: fp?.plantProtein ?? true,
       foodRatings: parseJson<Record<string, string>>(fp?.foodRatings, {}), extraLikes: fp?.extraLikes ?? '', extraDislikes: fp?.extraDislikes ?? '',
+      dietStyle: (fp?.dietStyle ?? 'balanced') as 'balanced' | 'vegetarian' | 'vegan' | 'paleo' | 'keto' | 'high_protein' | 'low_carb',
     },
     meals: {
       mealsPerDay: fp?.mealsPerDay ?? 3, mealStyle: fp?.mealStyle ?? 'three', eatsBreakfast: fp?.eatsBreakfast ?? true, bringsLunch: fp?.bringsLunch ?? false, cooksAtHome: fp?.cooksAtHome ?? 'sometimes',
@@ -156,7 +159,7 @@ export async function saveSection(userId: string, section: Section, raw: unknown
           goalWeightKg = c.ok ? Math.round(g.goalWeightKg * 10) / 10 : null;
         }
       } else if (g.weightGoal !== 'lose' && g.weightGoal !== 'gain') goalWeightKg = null;
-      const data = { goals: JSON.stringify(g.goals), weightGoal: g.weightGoal, screening: JSON.stringify(g.screening ?? {}), householdSize: g.householdSize, ...(g.hydrationGoalMl !== undefined ? { hydrationGoalMl: g.hydrationGoalMl } : {}), ...(goalWeightKg !== undefined ? { goalWeightKg } : {}) };
+      const data = { goals: JSON.stringify(g.goals), weightGoal: g.weightGoal, screening: JSON.stringify(g.screening ?? {}), householdSize: g.householdSize, ...(g.hydrationGoalMl !== undefined ? { hydrationGoalMl: g.hydrationGoalMl } : {}), ...(goalWeightKg !== undefined ? { goalWeightKg } : {}), ...(g.goalPace ? { goalPace: g.goalPace } : {}) };
       await db.profile.upsert({ where: { userId }, create: { userId, ...data }, update: data });
       break;
     }
@@ -170,6 +173,11 @@ export async function saveSection(userId: string, section: Section, raw: unknown
         if (f.vegan) Object.assign(data, { vegetarian: true, eggs: false, dairy: false, yogurt: false, milk: false, cheese: false, meats: '[]' });
         else if (f.vegetarian) data.meats = '[]';
         if (!f.dairy) Object.assign(data, { yogurt: false, milk: false, cheese: false });
+        // Keto and low-carb are restrictive patterns, so they are not offered under 18 (growing bodies need carbohydrate).
+        if (f.dietStyle === 'keto' || f.dietStyle === 'low_carb') {
+          const u = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { dateOfBirth: true, profile: { select: { timezone: true } } } });
+          if (ageOn(u.dateOfBirth, todayIn(u.profile?.timezone ?? 'UTC')) < 18) data.dietStyle = 'balanced';
+        }
       }
       await db.foodPreferences.upsert({ where: { userId }, create: { userId, ...data }, update: data });
       break;
@@ -218,4 +226,9 @@ export async function completeOnboarding(userId: string) {
     await syncWeekList(ctx, addDays(ctx.today, 7), { create: true });
   }
   await generateNutritionPlan(ctx, true);
+  // Habit pace (under-18s and anyone without a weight goal): start that many weekly habit challenges.
+  if (ctx.isMinor || (ctx.weightGoal !== 'lose' && ctx.weightGoal !== 'gain')) {
+    const start = { slow: ['hydration-week'], optimal: ['hydration-week', 'active-week'], fast: ['hydration-week', 'active-week', 'veggie-meals'] }[ctx.goalPace];
+    await startChallenges(ctx, start);
+  }
 }

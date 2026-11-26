@@ -1,576 +1,640 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Check, LoaderCircle, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Check, Droplet, Footprints, LoaderCircle, ShieldCheck, Target, UtensilsCrossed } from 'lucide-react';
 import { api } from '@/lib/client';
-import { LogoMark } from '@/components/logo';
-import { ErrorBox, NumberInput, cx } from '@/components/ui';
-import { TIMEZONES, type Commitment, type ProfileData } from '@/components/profile-sections';
-import {
-  ACTIVITY_LEVELS, ALLERGENS, ATHLETE_LEVELS, BUDGETS, CONDITIONS, DAILY_DEMAND, EQUIPMENT, FOOD_KEYS, GENDERS, GOALS, INTOLERANCES,
-  MARTIAL_ARTS, MEATS, RESTRICTIONS, SPORTS, TEAM_SPORTS, WEIGHT_GOALS, type Opt,
-} from '@/lib/shared/options';
-import { ageOn, DAY_SHORT } from '@/lib/shared/dates';
-import { cmToIn, inToCm, kgToLb, lbToKg } from '@/lib/shared/units';
-import { checkGoalWeight } from '@/lib/shared/weight';
-
-/** Goal-weight screen only when it's safe to set one. */
-function goalWeightAllowed(d: ProfileData) {
-  const g = d.goals.weightGoal;
-  if (g !== 'lose' && g !== 'gain') return false;
-  if (!d.basic.weightKg) return false;
-  if (d.health.conditions.some((c) => c === 'eating_disorder' || c === 'pregnant')) return false;
-  if (g === 'lose' && d.goals.screening.restrictiveHistory) return false;
-  return true;
-}
+import { ErrorBox, cx } from '@/components/ui';
+import { BrandSymbol, FoodAvatar, PillButton, Progress, QuestionBubble, SelectCard, UnitSwitch, WheelPicker } from '@/components/kit';
+import type { DietStyle, ProfileData } from '@/components/profile-sections';
+import { ALLERGENS } from '@/lib/shared/options';
+import { ageOn, fmtDate } from '@/lib/shared/dates';
+import { cmToIn, fmtWater, inToCm, kgToLb, lbToKg, type WaterUnit } from '@/lib/shared/units';
+import { checkGoalWeight, healthyRange, weeklyRate, type Pace } from '@/lib/shared/weight';
 
 type D = ProfileData;
-type Sec = 'basic' | 'health' | 'athletic' | 'goals' | 'food' | 'meals' | 'schedule';
-type Step = {
-  id: string;
-  sec: Sec | null;
-  theme: string;
-  title: string;
-  subtitle?: string;
-  optional?: boolean;
-  show?: (d: D, minor: boolean) => boolean;
-  valid?: (d: D) => boolean;
-  render: (d: D, set: Setter, minor: boolean) => React.ReactNode;
-};
-type Setter = <K extends Sec>(sec: K, patch: Partial<D[K]>) => void;
+type Sec = 'basic' | 'health' | 'athletic' | 'goals' | 'food';
+type StepId = 'goal' | 'diet' | 'allergies' | 'gender' | 'age' | 'activity' | 'height' | 'weight' | 'screening' | 'target' | 'pace';
 
-// ───────────────────────── Building blocks ─────────────────────────
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const AGES = range(13, 100);
+const CM = range(120, 230);
+const INCHES = range(48, 90);
+const KG = range(30, 250);
+const LB = range(66, 550);
+const fmtIn = (n: number) => `${Math.floor(n / 12)}′${n % 12}″`;
+const todayStr = () => new Date().toISOString().slice(0, 10);
 
-function Choice({ label, hint, on, onClick, multi }: { label: string; hint?: string; on: boolean; onClick: () => void; multi?: boolean }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={on}
-      className={cx('flex w-full items-center gap-4 rounded-2xl px-5 py-[18px] text-left transition duration-150 active:scale-[0.99]', on ? 'bg-ink text-white' : 'bg-subtle text-ink hover:bg-line')}>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[16px] font-semibold leading-snug">{label}</span>
-        {hint && <span className={cx('mt-0.5 block text-[13px] leading-snug', on ? 'text-white/65' : 'text-muted')}>{hint}</span>}
-      </span>
-      {multi && <span className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2', on ? 'border-white bg-white text-ink' : 'border-faint')}>{on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}</span>}
-    </button>
-  );
-}
-
-function Single<T extends string>({ options, value, onChange }: { options: { value: T; label: string; hint?: string }[]; value: T | null | undefined; onChange: (v: T) => void }) {
-  return <div className="space-y-3">{options.map((o) => <Choice key={o.value} label={o.label} hint={o.hint} on={value === o.value} onClick={() => onChange(o.value)} />)}</div>;
-}
-
-function Multi({ options, value, onChange, exclusive, grid }: { options: Opt[]; value: string[]; onChange: (v: string[]) => void; exclusive?: string; grid?: boolean }) {
-  const toggle = (v: string) => {
-    if (exclusive && v === exclusive) return onChange(value.includes(v) ? [] : [v]);
-    const base = exclusive ? value.filter((x) => x !== exclusive) : value;
-    onChange(base.includes(v) ? base.filter((x) => x !== v) : [...base, v]);
-  };
-  if (grid) {
-    return (
-      <div className="flex flex-wrap gap-2.5">
-        {options.map((o) => {
-          const on = value.includes(o.value);
-          return <button type="button" key={o.value} onClick={() => toggle(o.value)} aria-pressed={on} className={cx('rounded-full px-5 py-3 text-[15px] font-semibold transition active:scale-[0.98]', on ? 'bg-ink text-white' : 'bg-subtle text-ink hover:bg-line')}>{o.label}</button>;
-        })}
-      </div>
-    );
-  }
-  return <div className="space-y-3">{options.map((o) => <Choice key={o.value} label={o.label} hint={o.hint} multi on={value.includes(o.value)} onClick={() => toggle(o.value)} />)}</div>;
-}
-
-function YesNo({ value, onChange }: { value: boolean | null; onChange: (v: boolean) => void }) {
-  return <Single options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} value={value === null ? null : value ? 'yes' : 'no'} onChange={(v) => onChange(v === 'yes')} />;
-}
-
-function Pills<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
-  return (
-    <div className="inline-flex w-full rounded-full bg-subtle p-1">
-      {options.map((o) => <button type="button" key={o.value} onClick={() => onChange(o.value)} className={cx('flex-1 rounded-full px-4 py-2.5 text-[14px] font-semibold transition', value === o.value ? 'bg-ink text-white' : 'text-muted')}>{o.label}</button>)}
-    </div>
-  );
-}
-
-function BigTime({ label, value, onChange }: { label: string; value: string | null; onChange: (v: string) => void }) {
-  return (
-    <label className="flex items-center justify-between gap-4 rounded-2xl bg-subtle px-5 py-4">
-      <span className="text-[16px] font-semibold">{label}</span>
-      <input type="time" value={value ?? ''} onChange={(e) => onChange(e.target.value)} className="rounded-xl bg-white px-3 py-2 text-[16px] font-semibold tabular outline-none ring-1 ring-line focus:ring-ink" />
-    </label>
-  );
-}
-
-function BigInput({ value, onChange, unit, placeholder, label }: { value: number | null; onChange: (v: number | null) => void; unit: string; placeholder: string; label?: string }) {
-  return (
-    <div className="relative flex-1">
-      <NumberInput aria-label={label ?? `Value in ${unit}`} value={value} onChange={onChange} placeholder={placeholder} className="h-16 rounded-2xl border-0 bg-subtle pr-14 text-center text-[26px] font-bold focus:ring-2 focus:ring-ink" />
-      <span className="absolute right-5 top-1/2 -translate-y-1/2 text-[15px] font-semibold text-muted">{unit}</span>
-    </div>
-  );
-}
-
-function Days({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
-  return (
-    <div className="grid grid-cols-7 gap-1.5">
-      {[1, 2, 3, 4, 5, 6, 0].map((d) => {
-        const on = value.includes(d);
-        return <button type="button" key={d} onClick={() => onChange(on ? value.filter((x) => x !== d) : [...value, d])} className={cx('rounded-xl py-3 text-[13px] font-semibold transition', on ? 'bg-ink text-white' : 'bg-subtle text-ink hover:bg-line')}>{DAY_SHORT[d]}</button>;
-      })}
-    </div>
-  );
-}
-
-const TextBox = (p: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea rows={3} {...p} className="w-full rounded-2xl bg-subtle px-5 py-4 text-[16px] outline-none placeholder:text-faint focus:ring-2 focus:ring-ink" />;
-const TextLine = (p: React.InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx('w-full rounded-2xl bg-subtle px-5 py-4 text-[16px] outline-none placeholder:text-faint focus:ring-2 focus:ring-ink', p.className)} />;
-
-const MIN = (n: number) => ({ value: String(n), label: n >= 60 ? `${n / 60 === 1 ? '1 hour' : n % 60 === 0 ? `${n / 60} hours` : `${Math.floor(n / 60)} h ${n % 60} min`}` : `${n} minutes` });
-const FREQ4 = [{ value: 'often', label: 'Often' }, { value: 'sometimes', label: 'Sometimes' }, { value: 'rarely', label: 'Rarely' }, { value: 'never', label: 'Never' }] as const;
-const STYLE_FLAGS = [
-  { value: 'competitive', label: 'I play competitive sports' }, { value: 'martialArts', label: 'I train in martial arts' },
-  { value: 'liftsWeights', label: 'I lift weights' }, { value: 'doesCardio', label: 'I do cardio' }, { value: 'runs', label: 'I run' },
-  { value: 'teamSports', label: 'I play team sports' }, { value: 'walksRegularly', label: 'I walk regularly' },
-] as const;
-const ratingKeys = (d: D, r: string) => Object.entries(d.food.foodRatings).filter(([, v]) => v === r).map(([k]) => k);
-const setRatings = (d: D, set: Setter, r: string, keys: string[]) => {
-  const next = { ...d.food.foodRatings };
-  for (const [k, v] of Object.entries(next)) if (v === r && !keys.includes(k)) next[k] = 'neutral';
-  for (const k of keys) next[k] = r;
-  set('food', { foodRatings: next });
-};
-
-// ───────────────────────── The questions ─────────────────────────
-
-const STEPS: Step[] = [
-  { id: 'welcome', sec: null, theme: '', title: '', render: () => null },
-
-  // About you
-  { id: 'gender', sec: 'basic', theme: 'About you', title: 'What’s your gender?', subtitle: 'Used only to pick the right estimation formula.', render: (d, set) => <Single options={GENDERS} value={d.basic.gender} onChange={(v) => set('basic', { gender: v })} />, valid: (d) => !!d.basic.gender },
-  {
-    id: 'dob', sec: 'basic', theme: 'About you', title: 'When were you born?', subtitle: 'So your guidance is right for your age.',
-    valid: (d) => { if (!d.basic.dateOfBirth) return false; const a = ageOn(d.basic.dateOfBirth, new Date().toISOString().slice(0, 10)); return a >= 13 && a <= 120; },
-    render: (d, set) => <TextLine type="date" value={d.basic.dateOfBirth} max={new Date().toISOString().slice(0, 10)} onChange={(e) => set('basic', { dateOfBirth: e.target.value })} className="h-16 text-center text-[20px] font-semibold" />,
-  },
-  {
-    id: 'body', sec: 'basic', theme: 'About you', title: 'Height & weight', subtitle: 'Weight is optional. It’s only used for hydration and, for adults, energy estimates.',
-    valid: (d) => (d.basic.heightCm == null || (d.basic.heightCm >= 80 && d.basic.heightCm <= 250)) && (d.basic.weightKg == null || (d.basic.weightKg >= 25 && d.basic.weightKg <= 350)),
-    render: (d, set) => {
-      const imp = d.basic.measurementSystem === 'imperial';
-      const totalIn = d.basic.heightCm ? Math.round(cmToIn(d.basic.heightCm)) : null;
-      return (
-        <div className="space-y-6">
-          <Pills options={[{ value: 'imperial', label: 'Imperial' }, { value: 'metric', label: 'Metric' }]} value={d.basic.measurementSystem}
-            onChange={(v) => set('basic', { measurementSystem: v, weightUnit: v === 'imperial' ? 'lb' : 'kg', waterUnit: v === 'imperial' ? 'oz' : 'ml' })} />
-          <div>
-            <p className="mb-2 text-[14px] font-semibold text-muted">Height</p>
-            {imp ? (
-              <div className="flex gap-3">
-                <BigInput value={totalIn !== null ? Math.floor(totalIn / 12) : null} onChange={(ft) => set('basic', { heightCm: ft === null ? null : inToCm(ft * 12 + ((totalIn ?? 0) % 12)) })} unit="ft" placeholder="5" />
-                <BigInput value={totalIn !== null ? totalIn % 12 : null} onChange={(i) => set('basic', { heightCm: inToCm(Math.floor((totalIn ?? 0) / 12) * 12 + Math.min(11, i ?? 0)) })} unit="in" placeholder="8" />
-              </div>
-            ) : <BigInput value={d.basic.heightCm ? Math.round(d.basic.heightCm) : null} onChange={(n) => set('basic', { heightCm: n })} unit="cm" placeholder="170" />}
-          </div>
-          <div>
-            <p className="mb-2 text-[14px] font-semibold text-muted">Weight <span className="font-normal">(optional)</span></p>
-            <BigInput value={d.basic.weightKg ? Math.round((imp ? kgToLb(d.basic.weightKg) : d.basic.weightKg) * 10) / 10 : null}
-              onChange={(n) => set('basic', { weightKg: n === null ? null : imp ? lbToKg(n) : n })} unit={imp ? 'lb' : 'kg'} placeholder={imp ? '150' : '68'} />
-          </div>
-        </div>
-      );
-    },
-  },
-  {
-    id: 'place', sec: 'basic', theme: 'About you', title: 'Where are you based?', subtitle: 'Reminders and your day follow your time zone.',
-    valid: (d) => !!d.basic.timezone,
-    render: (d, set) => (
-      <div className="space-y-3">
-        <TextLine value={d.basic.country ?? ''} placeholder="Country" onChange={(e) => set('basic', { country: e.target.value })} />
-        <select value={d.basic.timezone} onChange={(e) => set('basic', { timezone: e.target.value })} className="w-full appearance-none rounded-2xl bg-subtle px-5 py-4 text-[16px] outline-none focus:ring-2 focus:ring-ink">
-          {TIMEZONES.map((t) => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}
-        </select>
-      </div>
-    ),
-  },
-
-  // Health
-  {
-    id: 'allergies', sec: 'health', theme: 'Health', title: 'Any food allergies?', subtitle: 'We’ll keep these out of every meal and grocery list.',
-    render: (d, set) => (
-      <div className="space-y-5">
-        <Multi grid options={[{ value: 'none', label: 'None' }, ...ALLERGENS]} value={d.health.allergies.length ? d.health.allergies : d.health.allergyOther ? [] : ['none']} exclusive="none" onChange={(v) => set('health', { allergies: v.filter((x) => x !== 'none') })} />
-        <TextLine value={d.health.allergyOther} placeholder="Other allergies, e.g. kiwi, mustard" onChange={(e) => set('health', { allergyOther: e.target.value })} />
-        <p className="flex gap-2 text-[13px] text-muted"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />Health details stay private to your account and are only used to keep your plan safe.</p>
-      </div>
-    ),
-  },
-  { id: 'intolerances', sec: 'health', theme: 'Health', title: 'Any food intolerances?', render: (d, set) => <Multi grid options={[{ value: 'none', label: 'None' }, ...INTOLERANCES]} value={d.health.intolerances.length ? d.health.intolerances : ['none']} exclusive="none" onChange={(v) => set('health', { intolerances: v.filter((x) => x !== 'none') })} /> },
-  { id: 'restrictions', sec: 'health', theme: 'Health', title: 'Do you follow any dietary rules?', subtitle: 'Religious, ethical or medical.', render: (d, set) => <Multi grid options={[{ value: 'none', label: 'None' }, ...RESTRICTIONS]} value={d.health.restrictions.length ? d.health.restrictions : ['none']} exclusive="none" onChange={(v) => set('health', { restrictions: v.filter((x) => x !== 'none') })} /> },
-  { id: 'conditions', sec: 'health', theme: 'Health', title: 'Any health conditions we should know about?', subtitle: 'Optional. Used only to add cautions — we never diagnose.', optional: true, render: (d, set) => <Multi grid options={[{ value: 'none', label: 'None' }, ...CONDITIONS]} value={d.health.conditions.length ? d.health.conditions : ['none']} exclusive="none" onChange={(v) => set('health', { conditions: v.filter((x) => x !== 'none') })} /> },
-  {
-    id: 'injuries', sec: 'health', theme: 'Health', title: 'Any injuries or medications?', subtitle: 'Optional. Injuries let us swap out exercises that could aggravate them.', optional: true,
-    render: (d, set) => (
-      <div className="space-y-3">
-        <TextBox value={d.health.injuries} placeholder="Injuries or physical limitations, e.g. left knee — no jumping" onChange={(e) => set('health', { injuries: e.target.value })} />
-        <TextBox value={d.health.medications} placeholder="Current medications (optional)" onChange={(e) => set('health', { medications: e.target.value })} />
-      </div>
-    ),
-  },
-  {
-    id: 'prodiet', sec: 'health', theme: 'Health', title: 'Has a doctor or dietitian given you a diet to follow?',
-    render: (d, set) => (
-      <div className="space-y-4">
-        <YesNo value={d.health.professionalDiet} onChange={(v) => set('health', { professionalDiet: v })} />
-        {d.health.professionalDiet && <TextLine value={d.health.professionalDietNote} placeholder="Briefly describe it, e.g. low-sodium" onChange={(e) => set('health', { professionalDietNote: e.target.value })} />}
-      </div>
-    ),
-  },
-
-  // Training
-  { id: 'activity', sec: 'athletic', theme: 'Training', title: 'How active are you?', render: (d, set) => <Single options={ACTIVITY_LEVELS} value={d.athletic.activityLevel} onChange={(v) => set('athletic', { activityLevel: v })} /> },
-  {
-    id: 'days', sec: 'athletic', theme: 'Training', title: 'How many days a week do you exercise?',
-    render: (d, set) => (
-      <div className="grid grid-cols-4 gap-3">
-        {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => <button type="button" key={n} onClick={() => set('athletic', { exerciseDays: n })} className={cx('rounded-2xl py-6 text-[24px] font-bold transition active:scale-[0.97]', d.athletic.exerciseDays === n ? 'bg-ink text-white' : 'bg-subtle hover:bg-line')}>{n}</button>)}
-      </div>
-    ),
-  },
-  { id: 'length', sec: 'athletic', theme: 'Training', title: 'How long is a typical workout?', render: (d, set) => <Single options={[15, 30, 45, 60, 90, 120].map(MIN)} value={String(d.athletic.workoutMinutes)} onChange={(v) => set('athletic', { workoutMinutes: Number(v) })} /> },
-  {
-    id: 'sports', sec: 'athletic', theme: 'Training', title: 'Which sports & activities do you do?', subtitle: 'Pick all that apply.', optional: true,
-    render: (d, set) => <Multi grid options={SPORTS} value={d.athletic.sports} onChange={(s) => set('athletic', {
-      sports: s, martialArts: d.athletic.martialArts || s.some((x) => MARTIAL_ARTS.includes(x)), teamSports: d.athletic.teamSports || s.some((x) => TEAM_SPORTS.includes(x)),
-      runs: d.athletic.runs || s.includes('Running'), liftsWeights: d.athletic.liftsWeights || s.includes('Weightlifting'), walksRegularly: d.athletic.walksRegularly || s.includes('Walking'),
-    })} />,
-  },
-  {
-    id: 'style', sec: 'athletic', theme: 'Training', title: 'Which of these describe you?', subtitle: 'Pick all that apply.', optional: true,
-    render: (d, set) => <Multi options={STYLE_FLAGS.map((f) => ({ value: f.value, label: f.label }))} value={STYLE_FLAGS.filter((f) => d.athletic[f.value]).map((f) => f.value)}
-      onChange={(v) => set('athletic', Object.fromEntries(STYLE_FLAGS.map((f) => [f.value, v.includes(f.value)])) as Partial<D['athletic']>)} />,
-  },
-  {
-    id: 'level', sec: 'athletic', theme: 'Training', title: 'What’s your experience level?',
-    render: (d, set) => (
-      <div className="space-y-4">
-        <Single options={ATHLETE_LEVELS} value={d.athletic.athleteLevel} onChange={(v) => set('athletic', { athleteLevel: v })} />
-        <TextBox rows={2} value={d.athletic.fitnessExperience} placeholder="Anything about your fitness history? (optional)" onChange={(e) => set('athletic', { fitnessExperience: e.target.value })} />
-      </div>
-    ),
-  },
-  { id: 'demand', sec: 'athletic', theme: 'Training', title: 'How physical is your everyday routine?', render: (d, set) => <Single options={DAILY_DEMAND} value={d.athletic.dailyDemand} onChange={(v) => set('athletic', { dailyDemand: v })} /> },
-  {
-    id: 'sleep', sec: 'athletic', theme: 'Training', title: 'How many hours do you usually sleep?',
-    render: (d, set) => (
-      <div className="grid grid-cols-4 gap-3">
-        {[5, 6, 7, 8, 9, 10, 11, 12].map((n) => <button type="button" key={n} onClick={() => set('athletic', { sleepHours: n })} className={cx('rounded-2xl py-5 text-[20px] font-bold transition', d.athletic.sleepHours === n ? 'bg-ink text-white' : 'bg-subtle hover:bg-line')}>{n === 5 ? '≤5' : n === 12 ? '12+' : n}</button>)}
-      </div>
-    ),
-  },
-  { id: 'avail', sec: 'athletic', theme: 'Training', title: 'How much time can you give each workout?', render: (d, set) => <Single options={[15, 20, 30, 45, 60, 90].map(MIN)} value={String(d.athletic.exerciseTimeAvail)} onChange={(v) => set('athletic', { exerciseTimeAvail: Number(v) })} /> },
-  { id: 'equipment', sec: 'athletic', theme: 'Training', title: 'What equipment can you use?', subtitle: 'Pick all that apply.', valid: (d) => d.athletic.equipment.length > 0, render: (d, set) => <Multi grid options={EQUIPMENT} value={d.athletic.equipment} exclusive="none" onChange={(v) => set('athletic', { equipment: v })} /> },
-
-  // Goals
-  { id: 'goals', sec: 'goals', theme: 'Goals', title: 'What do you want to achieve?', subtitle: 'Pick as many as you like.', valid: (d) => d.goals.goals.length > 0, render: (d, set) => <Multi options={GOALS} value={d.goals.goals} onChange={(v) => set('goals', { goals: v })} /> },
-  { id: 'weight', sec: 'goals', theme: 'Goals', title: 'Do you have a weight goal?', subtitle: 'Optional — many people don’t.', show: (_d, minor) => !minor, render: (d, set) => <Single options={WEIGHT_GOALS} value={d.goals.weightGoal} onChange={(v) => set('goals', { weightGoal: v, goalWeightKg: v === d.goals.weightGoal ? d.goals.goalWeightKg : null })} /> },
-  {
-    id: 'screening', sec: 'goals', theme: 'Goals', title: 'A quick safety check', subtitle: 'If either applies, we’ll focus on balanced eating instead of a calorie deficit.',
-    show: (d, minor) => !minor && d.goals.weightGoal === 'lose',
-    render: (d, set) => (
-      <div className="space-y-6">
-        <div><p className="mb-3 text-[16px] font-semibold">Have you had very restrictive dieting or an eating disorder in the past?</p><YesNo value={d.goals.screening.restrictiveHistory ?? null} onChange={(v) => set('goals', { screening: { ...d.goals.screening, restrictiveHistory: v } })} /></div>
-        <div><p className="mb-3 text-[16px] font-semibold">If you have a medical condition, is a doctor involved in your weight goals?</p><YesNo value={d.goals.screening.underMedicalCare ?? null} onChange={(v) => set('goals', { screening: { ...d.goals.screening, underMedicalCare: v } })} /><p className="mt-2 text-[13px] text-muted">Choose “Yes” if you don’t have a relevant condition.</p></div>
-      </div>
-    ),
-  },
-  {
-    id: 'goalweight', sec: 'goals', theme: 'Goals', title: 'What’s your goal weight?', subtitle: 'Your AI diet plan will be built to get you there at a healthy pace.',
-    show: (d, minor) => !minor && goalWeightAllowed(d),
-    valid: (d) => checkGoalWeight({ direction: d.goals.weightGoal, currentKg: d.basic.weightKg, heightCm: d.basic.heightCm, goalKg: d.goals.goalWeightKg }).ok,
-    render: (d, set) => {
-      const imp = d.basic.measurementSystem === 'imperial';
-      const unit = imp ? 'lb' : 'kg';
-      const show = (kg: number) => Math.round((imp ? kgToLb(kg) : kg) * 10) / 10;
-      const c = checkGoalWeight({ direction: d.goals.weightGoal, currentKg: d.basic.weightKg, heightCm: d.basic.heightCm, goalKg: d.goals.goalWeightKg });
-      return (
-        <div className="space-y-5">
-          <p className="text-[16px] text-muted">Current weight: <b className="text-ink">{show(d.basic.weightKg!)} {unit}</b></p>
-          <BigInput value={d.goals.goalWeightKg ? show(d.goals.goalWeightKg) : null} onChange={(n) => set('goals', { goalWeightKg: n === null ? null : imp ? lbToKg(n) : n })} unit={unit} placeholder={String(show(d.basic.weightKg! * (d.goals.weightGoal === 'lose' ? 0.92 : 1.05)))} />
-          {d.goals.goalWeightKg ? (
-            c.ok ? (
-              <div className="rounded-2xl bg-emerald-50 p-4 text-[15px] text-emerald-900">
-                <p className="font-semibold">About {c.weeks} weeks at a healthy pace</p>
-                <p className="mt-1">That’s around {d.goals.weightGoal === 'lose' ? (imp ? '1 lb' : '0.5 kg') : (imp ? '0.5 lb' : '0.25 kg')} a week — slow and steady, with no crash dieting.</p>
-              </div>
-            ) : <p className="rounded-2xl bg-amber-50 p-4 text-[15px] font-medium text-amber-900">{c.message}</p>
-          ) : null}
-          {c.healthy && <p className="text-[14px] text-muted">A healthy weight range for your height is {show(c.healthy[0])}–{show(c.healthy[1])} {unit}.</p>}
-        </div>
-      );
-    },
-  },
-  { id: 'household', sec: 'goals', theme: 'Goals', title: 'How many people do you cook for?', subtitle: 'Grocery quantities are scaled to match.', render: (d, set) => <Single options={[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: n === 1 ? 'Just me' : n === 6 ? '6 or more' : `${n} people` }))} value={String(d.goals.householdSize)} onChange={(v) => set('goals', { householdSize: Number(v) })} /> },
-
-  // Food
-  {
-    id: 'diet', sec: 'food', theme: 'Food', title: 'How do you eat?',
-    render: (d, set) => <Single options={[{ value: 'all', label: 'I eat everything', hint: 'Meat, fish, eggs and dairy' }, { value: 'vegetarian', label: 'Vegetarian', hint: 'No meat or fish' }, { value: 'vegan', label: 'Vegan', hint: 'No animal products' }]}
-      value={d.food.vegan ? 'vegan' : d.food.vegetarian ? 'vegetarian' : 'all'}
-      onChange={(v) => set('food', v === 'vegan' ? { vegan: true, vegetarian: true, eggs: false, dairy: false, yogurt: false, milk: false, cheese: false } : v === 'vegetarian' ? { vegan: false, vegetarian: true } : { vegan: false, vegetarian: false })} />,
-  },
-  {
-    id: 'animal', sec: 'food', theme: 'Food', title: 'Which of these do you eat?', subtitle: 'Pick all that apply.', show: (d) => !d.food.vegan,
-    render: (d, set) => {
-      const items = [{ value: 'eggs', label: 'Eggs' }, { value: 'milk', label: 'Milk' }, { value: 'yogurt', label: 'Yogurt' }, { value: 'cheese', label: 'Cheese' }, { value: 'plantProtein', label: 'Tofu, tempeh & edamame' }] as const;
-      const val = items.filter((i) => d.food[i.value]).map((i) => i.value as string);
-      return <Multi options={items.map((i) => ({ value: i.value, label: i.label }))} value={val} onChange={(v) => {
-        const p = Object.fromEntries(items.map((i) => [i.value, v.includes(i.value)])) as Record<string, boolean>;
-        set('food', { ...p, dairy: p.milk || p.yogurt || p.cheese });
-      }} />;
-    },
-  },
-  { id: 'plant', sec: 'food', theme: 'Food', title: 'Do you eat tofu, tempeh or edamame?', show: (d) => d.food.vegan, render: (d, set) => <YesNo value={d.food.plantProtein} onChange={(v) => set('food', { plantProtein: v })} /> },
-  { id: 'meats', sec: 'food', theme: 'Food', title: 'Which meats & seafood do you eat?', subtitle: 'We’ll never suggest anything you don’t pick.', show: (d) => !d.food.vegetarian && !d.food.vegan, render: (d, set) => <Multi grid options={MEATS} value={d.food.meats} onChange={(v) => set('food', { meats: v })} /> },
-  { id: 'love', sec: 'food', theme: 'Food', title: 'Which foods do you love?', subtitle: 'We’ll use these more often.', optional: true, render: (d, set) => <Multi grid options={FOOD_KEYS} value={ratingKeys(d, 'like')} onChange={(v) => setRatings(d, set, 'like', v)} /> },
-  { id: 'dislike', sec: 'food', theme: 'Food', title: 'Anything you don’t like?', subtitle: 'We won’t suggest these.', optional: true, render: (d, set) => <Multi grid options={FOOD_KEYS} value={ratingKeys(d, 'dislike')} onChange={(v) => setRatings(d, set, 'dislike', v)} /> },
-  { id: 'cannot', sec: 'food', theme: 'Food', title: 'Anything you can’t eat?', subtitle: 'For reasons other than the allergies you already told us.', optional: true, render: (d, set) => <Multi grid options={FOOD_KEYS} value={ratingKeys(d, 'cannot')} onChange={(v) => setRatings(d, set, 'cannot', v)} /> },
-  {
-    id: 'extras', sec: 'food', theme: 'Food', title: 'Anything else on your plate?', subtitle: 'Optional. Separate items with commas.', optional: true,
-    render: (d, set) => (
-      <div className="space-y-3">
-        <TextBox rows={2} value={d.food.extraLikes} placeholder="Other foods you enjoy, e.g. mango, salsa" onChange={(e) => set('food', { extraLikes: e.target.value })} />
-        <TextBox rows={2} value={d.food.extraDislikes} placeholder="Other foods you avoid, e.g. mushrooms, olives" onChange={(e) => set('food', { extraDislikes: e.target.value })} />
-      </div>
-    ),
-  },
-
-  // Meals
-  {
-    id: 'mealcount', sec: 'meals', theme: 'Meals', title: 'How do you like to eat?',
-    render: (d, set) => <Single options={[{ value: '2', label: '2 meals a day' }, { value: '3', label: '3 meals a day', hint: 'Breakfast, lunch, dinner + a snack' }, { value: '5', label: 'Several smaller meals', hint: '4–6 times a day' }]}
-      value={d.meals.mealsPerDay >= 4 ? '5' : String(d.meals.mealsPerDay)} onChange={(v) => set('meals', { mealsPerDay: Number(v), mealStyle: v === '5' ? 'smaller' : 'three' })} />,
-  },
-  { id: 'breakfast', sec: 'meals', theme: 'Meals', title: 'Do you usually eat breakfast?', render: (d, set) => <YesNo value={d.meals.eatsBreakfast} onChange={(v) => set('meals', { eatsBreakfast: v })} /> },
-  { id: 'lunch', sec: 'meals', theme: 'Meals', title: 'Do you bring lunch to school or work?', subtitle: 'If yes, we’ll pick lunches that pack well.', render: (d, set) => <YesNo value={d.meals.bringsLunch} onChange={(v) => set('meals', { bringsLunch: v })} /> },
-  { id: 'cook', sec: 'meals', theme: 'Meals', title: 'How often do you cook at home?', render: (d, set) => <Single options={[...FREQ4]} value={d.meals.cooksAtHome} onChange={(v) => set('meals', { cooksAtHome: v })} /> },
-  {
-    id: 'eatout', sec: 'meals', theme: 'Meals', title: 'How often do you eat out?',
-    render: (d, set) => (
-      <div className="space-y-6">
-        <div><p className="mb-3 text-[16px] font-semibold">Restaurants</p><Pills options={[...FREQ4]} value={d.meals.restaurantFreq as 'often'} onChange={(v) => set('meals', { restaurantFreq: v })} /></div>
-        <div><p className="mb-3 text-[16px] font-semibold">Takeout & delivery</p><Pills options={[...FREQ4]} value={d.meals.takeoutFreq as 'often'} onChange={(v) => set('meals', { takeoutFreq: v })} /></div>
-      </div>
-    ),
-  },
-  {
-    id: 'prep', sec: 'meals', theme: 'Meals', title: 'How much time can you spend making a meal?',
-    render: (d, set) => <Single options={[10, 20, 30, 45, 60].map((n) => ({ value: String(n), label: n === 60 ? '1 hour or more' : `Up to ${n} minutes`, hint: n <= 10 ? 'Quick & simple only' : undefined }))}
-      value={String(d.meals.prepTimeMin)} onChange={(v) => set('meals', { prepTimeMin: Number(v), prefersQuick: Number(v) <= 20 })} />,
-  },
-  { id: 'budget', sec: 'meals', theme: 'Meals', title: 'What’s your grocery budget like?', render: (d, set) => <Single options={BUDGETS} value={d.meals.budget} onChange={(v) => set('meals', { budget: v })} /> },
-  {
-    id: 'kitchen', sec: 'meals', theme: 'Meals', title: 'What do you have access to?', subtitle: 'At home, school or work.', optional: true,
-    render: (d, set) => <Multi options={[{ value: 'fridge', label: 'A refrigerator' }, { value: 'microwave', label: 'A microwave' }]} value={[d.meals.hasFridge && 'fridge', d.meals.hasMicrowave && 'microwave'].filter(Boolean) as string[]}
-      onChange={(v) => set('meals', { hasFridge: v.includes('fridge'), hasMicrowave: v.includes('microwave') })} />,
-  },
-
-  // Your day
-  {
-    id: 'wake', sec: 'schedule', theme: 'Your day', title: 'When do you wake up and go to sleep?',
-    render: (d, set) => <div className="space-y-3"><BigTime label="Wake up" value={d.schedule.wakeTime} onChange={(v) => set('schedule', { wakeTime: v })} /><BigTime label="Go to sleep" value={d.schedule.sleepTime} onChange={(v) => set('schedule', { sleepTime: v })} /></div>,
-  },
-  { id: 'occupation', sec: 'schedule', theme: 'Your day', title: 'Do you go to school or work?', render: (d, set) => <Single options={[{ value: 'school', label: 'School' }, { value: 'work', label: 'Work' }, { value: 'both', label: 'Both' }, { value: 'neither', label: 'Neither' }]} value={d.schedule.occupation} onChange={(v) => set('schedule', { occupation: v })} /> },
-  {
-    id: 'workhours', sec: 'schedule', theme: 'Your day', title: 'When are you at school or work?', show: (d) => d.schedule.occupation !== 'neither', valid: (d) => d.schedule.workDays.length > 0,
-    render: (d, set) => (
-      <div className="space-y-5">
-        <div className="space-y-3"><BigTime label="Starts" value={d.schedule.startTime} onChange={(v) => set('schedule', { startTime: v })} /><BigTime label="Ends" value={d.schedule.endTime} onChange={(v) => set('schedule', { endTime: v })} /></div>
-        <div><p className="mb-3 text-[14px] font-semibold text-muted">Which days?</p><Days value={d.schedule.workDays} onChange={(v) => set('schedule', { workDays: v })} /></div>
-      </div>
-    ),
-  },
-  {
-    id: 'mealtimes', sec: 'schedule', theme: 'Your day', title: 'When do you usually eat?',
-    render: (d, set) => <div className="space-y-3"><BigTime label="Breakfast" value={d.schedule.breakfastTime} onChange={(v) => set('schedule', { breakfastTime: v })} /><BigTime label="Lunch" value={d.schedule.lunchTime} onChange={(v) => set('schedule', { lunchTime: v })} /><BigTime label="Dinner" value={d.schedule.dinnerTime} onChange={(v) => set('schedule', { dinnerTime: v })} /></div>,
-  },
-  {
-    id: 'extime', sec: 'schedule', theme: 'Your day', title: 'When do you usually exercise?', subtitle: 'Leave days empty and we’ll spread workouts across your week.',
-    render: (d, set) => (
-      <div className="space-y-5">
-        <BigTime label="Usual time" value={d.schedule.exerciseTime} onChange={(v) => set('schedule', { exerciseTime: v })} />
-        <div><p className="mb-3 text-[14px] font-semibold text-muted">Which days?</p><Days value={d.schedule.exerciseDays} onChange={(v) => set('schedule', { exerciseDays: v })} /></div>
-      </div>
-    ),
-  },
-  {
-    id: 'commitments', sec: 'schedule', theme: 'Your day', title: 'Any regular commitments?', subtitle: 'Practices, classes, shifts — anything that makes you unavailable.', optional: true,
-    valid: (d) => d.schedule.commitments.every((c) => c.label.trim() && c.days.length),
-    render: (d, set) => {
-      const list = d.schedule.commitments;
-      const upd = (i: number, p: Partial<Commitment>) => set('schedule', { commitments: list.map((c, j) => (j === i ? { ...c, ...p } : c)) });
-      return (
-        <div className="space-y-4">
-          {list.map((c, i) => (
-            <div key={i} className="space-y-3 rounded-2xl bg-subtle p-4">
-              <div className="flex gap-2">
-                <input value={c.label} placeholder="e.g. Soccer practice" onChange={(e) => upd(i, { label: e.target.value })} className="min-w-0 flex-1 rounded-xl bg-white px-4 py-3 text-[15px] outline-none ring-1 ring-line focus:ring-ink" />
-                <button type="button" aria-label="Remove" onClick={() => set('schedule', { commitments: list.filter((_, j) => j !== i) })} className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-muted ring-1 ring-line"><Trash2 className="h-4 w-4" /></button>
-              </div>
-              <select value={c.kind ?? 'sport'} onChange={(e) => upd(i, { kind: e.target.value })} className="w-full rounded-xl bg-white px-4 py-3 text-[15px] outline-none ring-1 ring-line">
-                {[['sport', 'Sport / practice'], ['training', 'Gym / training'], ['class', 'Class / lesson'], ['work', 'Work shift'], ['family', 'Family'], ['other', 'Other']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </select>
-              <Days value={c.days} onChange={(v) => upd(i, { days: v })} />
-              <div className="flex items-center gap-2">
-                <input type="time" value={c.start} onChange={(e) => upd(i, { start: e.target.value })} className="flex-1 rounded-xl bg-white px-3 py-3 text-[15px] font-semibold outline-none ring-1 ring-line" />
-                <span className="text-muted">to</span>
-                <input type="time" value={c.end} onChange={(e) => upd(i, { end: e.target.value })} className="flex-1 rounded-xl bg-white px-3 py-3 text-[15px] font-semibold outline-none ring-1 ring-line" />
-              </div>
-            </div>
-          ))}
-          <button type="button" onClick={() => set('schedule', { commitments: [...list, { label: '', days: [], start: '17:00', end: '18:30', kind: 'sport' }] })} className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line py-4 text-[15px] font-semibold text-muted hover:border-faint hover:text-ink">
-            <Plus className="h-4 w-4" />Add a commitment
-          </button>
-        </div>
-      );
-    },
-  },
-  { id: 'free', sec: 'schedule', theme: 'Your day', title: 'When do you have free time?', subtitle: 'Optional.', optional: true, render: (d, set) => <TextBox value={d.schedule.freeTime} placeholder="e.g. Weekday evenings after 8pm, Sunday mornings" onChange={(e) => set('schedule', { freeTime: e.target.value })} /> },
-
-  { id: 'finish', sec: null, theme: '', title: '', render: () => null },
+const ADULT_GOALS = [
+  { value: 'lose', icon: '🔥', title: 'Lose weight' },
+  { value: 'maintain', icon: '⚖️', title: 'Maintain weight' },
+  { value: 'gain', icon: '💪', title: 'Gain weight' },
 ];
+// Under 18: the same question, framed around growth and habits (no weight-loss targets for minors).
+const TEEN_GOALS = [
+  { value: 'habits', icon: '🌱', title: 'Build healthy habits', desc: 'Regular meals, water and sleep' },
+  { value: 'energy', icon: '⚡', title: 'Eat well & feel energized', desc: 'Balanced food for school and sport' },
+  { value: 'strength', icon: '💪', title: 'Get stronger & fitter', desc: 'Fuel training and recovery' },
+];
+const DIETS: { value: DietStyle; icon: string; title: string; adultOnly?: boolean }[] = [
+  { value: 'balanced', icon: '🥗', title: 'Balanced' }, { value: 'vegetarian', icon: '🥦', title: 'Vegetarian' }, { value: 'vegan', icon: '🌱', title: 'Vegan' },
+  { value: 'paleo', icon: '🍖', title: 'Paleo' }, { value: 'keto', icon: '🥑', title: 'Ketogenic', adultOnly: true },
+  { value: 'high_protein', icon: '🍗', title: 'High Protein' }, { value: 'low_carb', icon: '🥩', title: 'Low Carb', adultOnly: true },
+];
+const GENDER_OPTS = [{ value: 'female', icon: '👩', title: 'Female' }, { value: 'male', icon: '👨', title: 'Male' }, { value: 'nonbinary', icon: '🧑', title: 'Non-binary' }];
+const ACTIVITY = [
+  { value: 'sedentary', icon: '🛋️', title: 'Not active', desc: 'Mostly sitting, little planned exercise', days: 0 },
+  { value: 'light', icon: '🚶', title: 'Lightly active', desc: 'Light exercise 1–3 days a week', days: 2 },
+  { value: 'moderate', icon: '🏃', title: 'Moderately active', desc: 'Exercise 3–5 days a week', days: 4 },
+  { value: 'active', icon: '🏋️', title: 'Highly active', desc: 'Hard training 6–7 days a week', days: 6 },
+];
+const DEFAULT_MEATS = ['chicken', 'turkey', 'beef', 'fish', 'salmon', 'tuna'];
+const PACES: Pace[] = ['slow', 'optimal', 'fast'];
+const HABITS_BY_PACE: Record<Pace, number> = { slow: 1, optimal: 2, fast: 3 };
 
-// ───────────────────────── Flow ─────────────────────────
+/** Moves the birth year so the age matches, keeping the month and day. */
+function dobForAge(dob: string, age: number, today: string) {
+  let md = dob.slice(5);
+  const ty = Number(today.slice(0, 4));
+  // If this year's birthday hasn't happened yet, they were born a year earlier.
+  const y = md > today.slice(5) ? ty - age - 1 : ty - age;
+  if (md === '02-29' && !((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0)) md = '02-28';
+  return `${y}-${md}`;
+}
+
+type Preview = {
+  firstName: string; isMinor: boolean; units: { system: 'metric' | 'imperial'; weight: 'kg' | 'lb'; water: WaterUnit }; today: string;
+  weightGoal: string; minorGoal: string | null; pace: Pace; dietLabel: string; activityLabel: string;
+  weightKg: number | null; goalWeightKg: number | null; weeksToGoal: number | null; kgPerWeek: number | null;
+  nutrition: { kcal: number; protein: number; carbs: number; fat: number; fiber: number; growth: boolean } | null; energyNote: string | null;
+  hydrationMl: number; mealsPerDay: number; mealNames: { name: string; slot: string }[];
+  activity: { steps: number; minutesPerWeek: number; sessions: number; sessionMinutes: number; nextSession: { title: string; date: string } | null };
+  challenges: string[]; allergies: string[]; considered: string[];
+  projection: { kind: 'weight' | 'activity'; unit: string; points: { date: string; value: number }[]; goal: number; goalDate: string } | null;
+};
 
 export default function Onboarding() {
   const [data, setData] = useState<D | null>(null);
+  const [goal, setGoal] = useState<string | null>(null);
   const [idx, setIdx] = useState(0);
+  const [phase, setPhase] = useState<'questions' | 'loading' | 'summary' | 'plan'>('questions');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [building, setBuilding] = useState(false);
+  const [preview, setPreview] = useState<Preview | null>(null);
 
   useEffect(() => {
     api<D>('/api/profile').then((p) => {
       if (!p.basic.timezone || p.basic.timezone === 'UTC') p.basic.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-      if (!p.basic.country) {
-        try { const region = new Intl.Locale(navigator.language).maximize().region; p.basic.country = region ? new Intl.DisplayNames(['en'], { type: 'region' }).of(region) ?? '' : ''; } catch { /* ignore */ }
-      }
       if (/^en-US/.test(navigator.language) && !p.basic.heightCm) Object.assign(p.basic, { measurementSystem: 'imperial', weightUnit: 'lb', waterUnit: 'oz' });
+      if (!p.food.dietStyle) p.food.dietStyle = p.food.vegan ? 'vegan' : p.food.vegetarian ? 'vegetarian' : 'balanced';
+      if (!p.goals.goalPace) p.goals.goalPace = 'optimal';
+      const minorNow = ageOn(p.basic.dateOfBirth, todayStr()) < 18;
+      setGoal(minorNow ? (TEEN_GOALS.some((g) => g.value === p.goals.goals[0]) ? p.goals.goals[0] : null) : (['lose', 'maintain', 'gain'].includes(p.goals.weightGoal) ? p.goals.weightGoal : null));
       setData(p);
     }).catch((e) => setError(e.message));
   }, []);
 
-  const minor = useMemo(() => (data?.basic.dateOfBirth ? ageOn(data.basic.dateOfBirth, new Date().toISOString().slice(0, 10)) < 18 : false), [data?.basic.dateOfBirth]);
-  const visible = useMemo(() => (data ? STEPS.filter((s) => !s.show || s.show(data, minor)) : STEPS), [data, minor]);
-  const step = visible[Math.min(idx, visible.length - 1)];
+  const today = todayStr();
+  const age = data ? ageOn(data.basic.dateOfBirth, today) : 18;
+  const minor = age < 18;
+  const weightGoal = !minor && (goal === 'lose' || goal === 'gain') ? goal : null;
 
-  const set: Setter = (sec, patch) => setData((d) => (d ? { ...d, [sec]: { ...d[sec], ...patch } } : d));
+  const steps = useMemo<StepId[]>(() => {
+    if (!data) return [];
+    const s: StepId[] = ['goal', 'diet', 'allergies', 'gender', 'age', 'activity', 'height', 'weight'];
+    if (goal === 'lose' && !minor) s.push('screening');
+    if (weightGoal && data.basic.weightKg && !(goal === 'lose' && data.goals.screening.restrictiveHistory)) s.push('target');
+    s.push('pace');
+    return s;
+  }, [data, goal, minor, weightGoal]);
+  const step = steps[Math.min(idx, steps.length - 1)];
 
-  async function save(sec: Sec) {
-    const payload = sec === 'goals' && minor ? { ...data!.goals, weightGoal: 'none' } : data![sec];
+  const set = <K extends Exclude<keyof D, 'onboardingComplete'>>(sec: K, patch: Partial<D[K]>) => setData((d) => (d ? { ...d, [sec]: { ...d[sec], ...patch } } : d));
+
+  // Height and weight wheels start on a sensible value; Continue keeps what is shown.
+  useEffect(() => {
+    if (!data) return;
+    if (step === 'height' && !data.basic.heightCm) set('basic', { heightCm: data.basic.measurementSystem === 'imperial' ? inToCm(67) : 170 });
+    if (step === 'weight' && !data.basic.weightKg) set('basic', { weightKg: data.basic.weightUnit === 'lb' ? lbToKg(155) : 70 });
+    if (step === 'target' && !data.goals.goalWeightKg && data.basic.weightKg) {
+      const hr = healthyRange(data.basic.heightCm);
+      let g = data.basic.weightKg * (goal === 'lose' ? 0.95 : 1.05);
+      if (hr && goal === 'lose') g = Math.max(g, hr[0]);
+      set('goals', { goalWeightKg: Math.round(g) });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
+  function goalsPayload(d: D): D['goals'] {
+    const isTeenKey = TEEN_GOALS.some((g) => g.value === goal);
+    if (minor || isTeenKey) {
+      const key = isTeenKey ? goal! : 'habits';
+      return { ...d.goals, weightGoal: 'none', goals: [key], goalWeightKg: null };
+    }
+    const keep = d.goals.goals.filter((g) => !TEEN_GOALS.some((t) => t.value === g));
+    return { ...d.goals, weightGoal: goal ?? 'none', goals: keep.length ? keep : ['nutrition'], goalWeightKg: weightGoal ? d.goals.goalWeightKg ?? null : null };
+  }
+
+  const SAVE: Record<StepId, Sec[]> = {
+    goal: ['goals'], diet: ['food'], allergies: ['health'], gender: ['basic'], age: ['basic', 'goals'], activity: ['athletic'],
+    height: ['basic'], weight: ['basic'], screening: ['goals'], target: ['goals'], pace: ['goals'],
+  };
+
+  function valid(): boolean {
+    if (!data) return false;
+    switch (step) {
+      case 'goal': return !!goal;
+      case 'gender': return !!data.basic.gender;
+      case 'screening': return data.goals.screening.restrictiveHistory !== undefined;
+      case 'target': return checkGoalWeight({ direction: goal!, currentKg: data.basic.weightKg, heightCm: data.basic.heightCm, goalKg: data.goals.goalWeightKg }).ok;
+      default: return true;
+    }
+  }
+
+  async function next(skip?: () => void) {
+    if (!data || saving) return;
+    setError(null);
+    if (!skip && !valid()) return;
+    skip?.();
+    setSaving(true);
+    // Let a skip's state change land before saving.
+    await new Promise((r) => setTimeout(r, 0));
+    try {
+      for (const sec of SAVE[step]) await saveLatest(sec);
+    } catch (e) { setSaving(false); return setError((e as Error).message); }
+    setSaving(false);
+    if (idx >= steps.length - 1) setPhase('loading');
+    else setIdx((i) => i + 1);
+    window.scrollTo({ top: 0 });
+  }
+  // Reads the freshest state (after a skip updated it) before saving.
+  const dataRef = useRef<D | null>(null);
+  dataRef.current = data;
+  async function saveLatest(sec: Sec) {
+    const d = dataRef.current!;
+    const payload = sec === 'goals' ? goalsPayload(d) : d[sec];
     await api('/api/profile', { method: 'PUT', body: { sections: { [sec]: payload } } });
   }
 
-  async function next() {
-    if (!data || saving) return;
-    setError(null);
-    if (step.valid && !step.valid(data)) return;
-    if (step.sec) {
-      setSaving(true);
-      try { await save(step.sec); } catch (e) { setSaving(false); return setError((e as Error).message); }
-      setSaving(false);
-    }
-    setIdx((i) => Math.min(visible.length - 1, i + 1));
-    window.scrollTo({ top: 0 });
-  }
+  if (!data) return <div className="flex min-h-dvh items-center justify-center bg-white">{error ? <div className="p-6"><ErrorBox message={error} /></div> : <LoaderCircle className="h-6 w-6 animate-spin text-faint" />}</div>;
+  if (phase === 'loading') return <Personalizing onDone={(p) => { setPreview(p); setPhase('summary'); window.scrollTo({ top: 0 }); }} />;
+  if (phase === 'summary' && preview) return <Summary p={preview} onNext={() => { setPhase('plan'); window.scrollTo({ top: 0 }); }} />;
+  if (phase === 'plan' && preview) return <PlanScreen p={preview} onBack={() => setPhase('summary')} />;
 
-  async function finish() {
-    setBuilding(true);
-    setError(null);
-    try {
-      await api('/api/profile', { method: 'PUT', body: { sections: {}, complete: true } });
-      window.location.href = '/dashboard?welcome=1';
-    } catch (e) {
-      setBuilding(false);
-      setError((e as Error).message);
-    }
-  }
-
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); if (step?.id === 'finish') finish(); else next(); } };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  });
-
-  if (!data) return <div className="flex min-h-dvh items-center justify-center">{error ? <div className="p-6"><ErrorBox message={error} /></div> : <LoaderCircle className="h-6 w-6 animate-spin text-faint" />}</div>;
-
-  const progress = Math.max(0, Math.min(1, idx / (visible.length - 1)));
-  const isQuestion = step.id !== 'welcome' && step.id !== 'finish';
-  const canContinue = !step.valid || step.valid(data);
-
-  if (building) {
-    return (
-      <div className="flex min-h-dvh flex-col items-center justify-center px-6 text-center">
-        <LoaderCircle className="h-8 w-8 animate-spin" />
-        <h1 className="mt-6 text-[26px] font-bold tracking-tight">Building your plan…</h1>
-        <p className="mt-2 max-w-xs text-[15px] text-muted">Creating your nutrition strategy, meals, workouts, grocery list and reminders.</p>
-      </div>
-    );
-  }
+  const progress = (idx + 1) / (steps.length + 2);
+  const imp = data.basic.measurementSystem === 'imperial';
+  const lb = data.basic.weightUnit === 'lb';
+  const toUnit = (kg: number) => Math.round(lb ? kgToLb(kg) : kg);
+  const fromUnit = (n: number) => Math.round((lb ? lbToKg(n) : n) * 10) / 10;
+  const skippable = step === 'gender' || step === 'weight' || step === 'target';
+  const pace = (data.goals.goalPace ?? 'optimal') as Pace;
 
   return (
     <div className="flex min-h-dvh flex-col bg-white">
       <header className="sticky top-0 z-10 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-xl items-center gap-4 px-5 py-4">
-          {idx > 0 ? (
-            <button type="button" onClick={() => setIdx((i) => Math.max(0, i - 1))} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-subtle transition hover:bg-line"><ArrowLeft className="h-5 w-5" /></button>
-          ) : <LogoMark className="h-10 w-10" />}
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-subtle"><div className="h-full rounded-full bg-ink transition-all duration-500" style={{ width: `${progress * 100}%` }} /></div>
+        <div className="mx-auto flex w-full max-w-xl items-center gap-4 px-5 pb-3 pt-[max(env(safe-area-inset-top),16px)]">
+          <button type="button" onClick={() => idx > 0 && setIdx((i) => i - 1)} disabled={idx === 0} aria-label="Back"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-white shadow-card transition hover:bg-subtle disabled:opacity-30">
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <Progress value={progress} max={1} className="h-1.5 flex-1" label="Setup progress" />
         </div>
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-xl flex-1 px-5 pb-40 pt-4 sm:pt-10">
-        <div key={step.id} className="animate-fade-up">
-          {step.id === 'welcome' && (
-            <div className="pt-6">
-              <h1 className="text-[34px] font-bold leading-[1.1] tracking-tight sm:text-[40px]">Hi {data.basic.firstName}.<br />Let’s build your plan.</h1>
-              <p className="mt-4 text-[17px] leading-relaxed text-muted">A few quick questions about you, your training, the food you love and your daily routine. One at a time — about 4 minutes.</p>
-              <ul className="mt-10 space-y-4">
-                {['Meals picked for your taste, budget and schedule', 'Workouts that fit around your week', 'Reminders that follow your real routine'].map((t) => (
-                  <li key={t} className="flex items-center gap-3 text-[16px] font-medium"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-white"><Check className="h-4 w-4" strokeWidth={3} /></span>{t}</li>
-                ))}
-              </ul>
-              <p className="mt-10 flex gap-2 text-[13px] text-muted"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />Your answers stay private. You can change any of them later in Settings.</p>
-            </div>
-          )}
-
-          {isQuestion && (
+      <main id="main" className="mx-auto w-full max-w-xl flex-1 px-5 pb-44 pt-4">
+        <div key={step} className="animate-fade-up">
+          {step === 'goal' && (
             <>
-              <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-faint">{step.theme}</p>
-              <h1 className="mt-2 text-[28px] font-bold leading-[1.15] tracking-tight sm:text-[32px]">{step.title}</h1>
-              {step.subtitle && <p className="mt-2 text-[15px] leading-relaxed text-muted">{step.subtitle}</p>}
-              <div className="mt-8">{step.render(data, set, minor)}</div>
+              <QuestionBubble title="What is your main goal?" subtitle={minor ? 'Under 18, your plan focuses on growth, energy and habits — never calorie cuts.' : undefined} />
+              <div className="mt-6 space-y-3">
+                {(minor ? TEEN_GOALS : ADULT_GOALS).map((g) => <SelectCard key={g.value} icon={g.icon} title={g.title} desc={(g as { desc?: string }).desc} selected={goal === g.value} onClick={() => setGoal(g.value)} />)}
+              </div>
             </>
           )}
 
-          {step.id === 'finish' && (
-            <div className="pt-6">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ink text-white"><Check className="h-7 w-7" strokeWidth={3} /></span>
-              <h1 className="mt-8 text-[34px] font-bold leading-[1.1] tracking-tight">You’re all set, {data.basic.firstName}.</h1>
-              <p className="mt-4 text-[17px] leading-relaxed text-muted">We’ll now build your nutrition strategy, this week’s meals, your training plan, a grocery list and reminders — all from your answers.</p>
-              {minor && <p className="mt-4 text-[15px] text-muted">Because you’re under 18, your plan focuses on balanced eating, growth and performance — no calorie targets.</p>}
-            </div>
+          {step === 'diet' && (
+            <>
+              <QuestionBubble title="What type of diet do you prefer?" />
+              <div className="mt-6 space-y-3">
+                {DIETS.filter((o) => !(minor && o.adultOnly)).map((o) => (
+                  <SelectCard key={o.value} icon={o.icon} title={o.title} selected={data.food.dietStyle === o.value} onClick={() => {
+                    const veg = o.value === 'vegan' ? { vegan: true, vegetarian: true, eggs: false, dairy: false, yogurt: false, milk: false, cheese: false }
+                      : o.value === 'vegetarian' ? { vegan: false, vegetarian: true }
+                      : { vegan: false, vegetarian: false, meats: data.food.meats.length ? data.food.meats : DEFAULT_MEATS };
+                    set('food', { dietStyle: o.value, ...veg });
+                  }} />
+                ))}
+              </div>
+              {minor && <p className="mt-4 text-[13px] text-muted">Keto and low-carb aren’t offered under 18 — growing bodies need carbohydrates.</p>}
+            </>
           )}
+
+          {step === 'allergies' && (
+            <>
+              <QuestionBubble title="Any food allergies?" subtitle="We keep these out of every meal suggestion." />
+              <div className="mt-6 flex flex-wrap gap-2.5">
+                {[{ value: 'none', label: 'None' }, ...ALLERGENS].map((a) => {
+                  const on = a.value === 'none' ? data.health.allergies.length === 0 : data.health.allergies.includes(a.value);
+                  return (
+                    <button type="button" key={a.value} aria-pressed={on} onClick={() => set('health', { allergies: a.value === 'none' ? [] : on ? data.health.allergies.filter((x) => x !== a.value) : [...data.health.allergies, a.value] })}
+                      className={cx('rounded-full border-2 px-4 py-2.5 text-[15px] font-semibold transition active:scale-[0.98]', on ? 'border-brand bg-brand-soft text-brand-ink' : 'border-line bg-white hover:border-line-strong')}>{a.label}</button>
+                  );
+                })}
+              </div>
+              <p className="mt-6 flex gap-2 text-[13px] text-muted"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />Health details stay private to your account.</p>
+            </>
+          )}
+
+          {step === 'gender' && (
+            <>
+              <QuestionBubble title="Select your gender." subtitle="Used only to pick the right estimation formula." />
+              <div className="mt-6 space-y-3">
+                {GENDER_OPTS.map((g) => <SelectCard key={g.value} icon={g.icon} title={g.title} selected={data.basic.gender === g.value} onClick={() => set('basic', { gender: g.value })} />)}
+              </div>
+            </>
+          )}
+
+          {step === 'age' && (
+            <>
+              <QuestionBubble title="What’s your age?" />
+              <div className="mt-10">
+                <WheelPicker label="Age" values={AGES} value={Math.min(100, Math.max(13, age))} unit="years" onChange={(a) => set('basic', { dateOfBirth: dobForAge(data.basic.dateOfBirth, a, today) })} />
+              </div>
+            </>
+          )}
+
+          {step === 'activity' && (
+            <>
+              <QuestionBubble title="What’s your activity level?" />
+              <div className="mt-6 space-y-3">
+                {ACTIVITY.map((a) => (
+                  <SelectCard key={a.value} icon={a.icon} title={a.title} desc={a.desc} selected={data.athletic.activityLevel === a.value || (a.value === 'active' && data.athletic.activityLevel === 'very_active')}
+                    onClick={() => set('athletic', { activityLevel: a.value, exerciseDays: a.days, workoutMinutes: data.athletic.workoutMinutes || 45 })} />
+                ))}
+              </div>
+            </>
+          )}
+
+          {step === 'height' && (
+            <>
+              <QuestionBubble title="How tall are you?" />
+              <div className="mt-6"><UnitSwitch options={[{ value: 'metric', label: 'cm' }, { value: 'imperial', label: 'ft / in' }]} value={data.basic.measurementSystem}
+                onChange={(v) => set('basic', { measurementSystem: v, weightUnit: v === 'imperial' ? 'lb' : 'kg', waterUnit: v === 'imperial' ? 'oz' : 'ml' })} /></div>
+              <div className="mt-6">
+                {imp
+                  ? <WheelPicker key="in" label="Height" values={INCHES} value={Math.min(90, Math.max(48, Math.round(cmToIn(data.basic.heightCm ?? 170))))} format={fmtIn} onChange={(n) => set('basic', { heightCm: Math.round(inToCm(n) * 10) / 10 })} />
+                  : <WheelPicker key="cm" label="Height" values={CM} value={Math.min(230, Math.max(120, Math.round(data.basic.heightCm ?? 170)))} unit="cm" onChange={(n) => set('basic', { heightCm: n })} />}
+              </div>
+            </>
+          )}
+
+          {step === 'weight' && (
+            <>
+              <QuestionBubble title="What’s your current weight?" />
+              <div className="mt-6"><UnitSwitch options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} value={data.basic.weightUnit} onChange={(v) => set('basic', { weightUnit: v })} /></div>
+              <div className="mt-6">
+                <WheelPicker key={data.basic.weightUnit} label="Weight" values={lb ? LB : KG} value={Math.min(lb ? 550 : 250, Math.max(lb ? 66 : 30, toUnit(data.basic.weightKg ?? 70)))} unit={data.basic.weightUnit} onChange={(n) => set('basic', { weightKg: fromUnit(n) })} />
+              </div>
+              <InfoCard>We use your weight to estimate how much water{minor ? ' and energy for healthy growth' : ' and energy'} you need. It’s private and optional — skip it if you prefer.</InfoCard>
+            </>
+          )}
+
+          {step === 'screening' && (
+            <>
+              <QuestionBubble title="A quick safety check" subtitle="Have you had very restrictive dieting or an eating disorder in the past?" />
+              <div className="mt-6 space-y-3">
+                <SelectCard icon="🙂" title="No" selected={data.goals.screening.restrictiveHistory === false} onClick={() => set('goals', { screening: { ...data.goals.screening, restrictiveHistory: false } })} />
+                <SelectCard icon="💬" title="Yes" selected={data.goals.screening.restrictiveHistory === true} onClick={() => set('goals', { screening: { ...data.goals.screening, restrictiveHistory: true } })} />
+              </div>
+              {data.goals.screening.restrictiveHistory && <InfoCard>Thanks for telling us. We’ll focus on regular, balanced meals instead of a calorie deficit. A dietitian or doctor can help you further.</InfoCard>}
+            </>
+          )}
+
+          {step === 'target' && (() => {
+            const c = checkGoalWeight({ direction: goal!, currentKg: data.basic.weightKg, heightCm: data.basic.heightCm, goalKg: data.goals.goalWeightKg, pace });
+            const hr = healthyRange(data.basic.heightCm);
+            return (
+              <>
+                <QuestionBubble title="What’s your target weight?" subtitle="Optional — you can skip this and still use everything." />
+                <div className="mt-10">
+                  <WheelPicker key={data.basic.weightUnit} label="Target weight" values={lb ? LB : KG} value={Math.min(lb ? 550 : 250, Math.max(lb ? 66 : 30, toUnit(data.goals.goalWeightKg ?? data.basic.weightKg ?? 70)))} unit={data.basic.weightUnit} onChange={(n) => set('goals', { goalWeightKg: fromUnit(n) })} />
+                </div>
+                <InfoCard tone={c.ok ? 'green' : 'neutral'}>
+                  {c.ok ? <>About <b>{c.weeks} weeks</b> at an optimal pace — slow, steady and sustainable.</> : c.message}
+                  {hr && <span className="mt-1 block text-muted">A typical range for your height is {toUnit(hr[0])}–{toUnit(hr[1])} {data.basic.weightUnit}.</span>}
+                </InfoCard>
+              </>
+            );
+          })()}
+
+          {step === 'pace' && (
+            <>
+              <QuestionBubble title="How fast do you want to achieve your goal?" subtitle={weightGoal ? 'Every option stays within a safe, gradual rate.' : 'You’ll start with healthy-habit challenges at this pace.'} />
+              <PaceSlider value={pace} onChange={(v) => set('goals', { goalPace: v })} />
+              <InfoCard tone="green">
+                {weightGoal ? (() => {
+                  const rate = weeklyRate(weightGoal, pace);
+                  const c = checkGoalWeight({ direction: weightGoal, currentKg: data.basic.weightKg, heightCm: data.basic.heightCm, goalKg: data.goals.goalWeightKg, pace });
+                  return <>About <b>{lb ? `${Math.round(kgToLb(rate) * 10) / 10} lb` : `${rate} kg`} a week</b>{c.ok && c.weeks ? <> — around {c.weeks} weeks to your target.</> : '.'}{pace === 'fast' && ' Fast is the upper end of a healthy rate; you can slow down any time.'}</>;
+                })() : <>Start with <b>{HABITS_BY_PACE[pace]} habit challenge{HABITS_BY_PACE[pace] > 1 ? 's' : ''}</b> this week{pace === 'slow' ? ' — small steps that stick.' : pace === 'optimal' ? ' — a steady, balanced start.' : ' — a bigger push, still at a healthy level.'}</>}
+              </InfoCard>
+            </>
+          )}
+
           {error && <div className="mt-6"><ErrorBox message={error} /></div>}
         </div>
       </main>
 
-      <footer className="fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-white via-white to-white/0 pt-8 safe-bottom">
-        <div className="mx-auto w-full max-w-xl px-5 pb-5">
-          {step.id === 'finish' ? (
-            <button type="button" onClick={finish} className="h-14 w-full rounded-full bg-ink text-[16px] font-semibold text-white transition active:scale-[0.99]">Create my plan</button>
-          ) : (
-            <button type="button" onClick={next} disabled={!canContinue || saving} className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-ink text-[16px] font-semibold text-white transition active:scale-[0.99] disabled:bg-subtle disabled:text-faint">
-              {saving && <LoaderCircle className="h-4 w-4 animate-spin" />}{idx === 0 ? 'Get started' : 'Continue'}
-            </button>
+      <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-white via-white to-white/0 pt-8">
+        <div className="pointer-events-auto mx-auto w-full max-w-xl px-5 pb-[max(env(safe-area-inset-bottom),20px)]">
+          <PillButton onClick={() => next()} disabled={!valid()} loading={saving}>Continue</PillButton>
+          {skippable && (
+            <button type="button" disabled={saving} onClick={() => next(() => {
+              if (step === 'gender') set('basic', { gender: 'prefer_not' });
+              if (step === 'weight') { set('basic', { weightKg: null }); set('goals', { goalWeightKg: null }); }
+              if (step === 'target') set('goals', { goalWeightKg: null });
+            })} className="mt-2 w-full py-2 text-[15px] font-semibold text-muted hover:text-ink">Skip</button>
           )}
-          {step.optional && <button type="button" onClick={next} className="mt-2 w-full py-2 text-[14px] font-semibold text-muted hover:text-ink">Skip</button>}
         </div>
       </footer>
     </div>
+  );
+}
+
+// ───────────────────────── Small pieces ─────────────────────────
+
+function InfoCard({ children, tone = 'neutral' }: { children: React.ReactNode; tone?: 'neutral' | 'green' }) {
+  return <div className={cx('mt-6 rounded-[20px] px-5 py-4 text-[15px] leading-relaxed', tone === 'green' ? 'bg-brand-soft text-ink' : 'bg-subtle text-ink')}>{children}</div>;
+}
+
+function PaceSlider({ value, onChange }: { value: Pace; onChange: (v: Pace) => void }) {
+  const i = PACES.indexOf(value);
+  return (
+    <div className="mt-10 px-2">
+      <p className="text-center text-[30px] font-bold capitalize tracking-tight">{value}</p>
+      <div className="relative mt-6 h-10">
+        <div className="absolute inset-x-4 top-1/2 h-2 -translate-y-1/2 rounded-full bg-subtle" />
+        <div className="absolute left-4 top-1/2 h-2 -translate-y-1/2 rounded-full bg-brand transition-all duration-200" style={{ width: `calc((100% - 2rem) * ${i / 2})` }} />
+        <input type="range" min={0} max={2} step={1} value={i} onChange={(e) => onChange(PACES[Number(e.target.value)])} aria-label="Pace" aria-valuetext={value}
+          className="pace-range absolute inset-0 h-full w-full cursor-pointer" />
+      </div>
+      <div className="mt-2 flex justify-between text-[14px] font-semibold">
+        {PACES.map((p) => <button type="button" key={p} onClick={() => onChange(p)} className={cx('capitalize transition', p === value ? 'text-brand-ink' : 'text-muted')}>{p}</button>)}
+      </div>
+    </div>
+  );
+}
+
+// ───────────────────────── Personalizing (real work while it animates) ─────────────────────────
+
+const TASKS = ['Analyzing your profile', 'Calculating your preferences', 'Defining your nutrition', 'Building your activity plan'];
+
+function Personalizing({ onDone }: { onDone: (p: Preview) => void }) {
+  const [row, setRow] = useState(0);
+  const [fill, setFill] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const done = useRef(onDone);
+  done.current = onDone;
+
+  useEffect(() => {
+    let alive = true;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    setError(null); setRow(0); setFill(0);
+    // Saves the plan (meals, nutrition, workouts, reminders) and then reads back the personalised results.
+    const work = api('/api/profile', { method: 'PUT', body: { sections: {}, complete: true } }).then(() => api<Preview>('/api/plan/preview'));
+    (async () => {
+      for (let i = 0; i < TASKS.length; i++) {
+        if (!alive) return;
+        setRow(i); setFill(0);
+        await wait(40);
+        setFill(i === TASKS.length - 1 ? 85 : 100);
+        await wait(800);
+      }
+      try {
+        const p = await work;
+        if (!alive) return;
+        setFill(100);
+        setRow(TASKS.length);
+        await wait(500);
+        if (alive) done.current(p);
+      } catch (e) { if (alive) setError((e as Error).message); }
+    })();
+    work.catch(() => {});
+    return () => { alive = false; };
+  }, [attempt]);
+
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-white px-6">
+      <div className="w-full max-w-sm">
+        <BrandSymbol className="mx-auto h-12 w-12" />
+        <h1 className="mt-6 text-center text-[26px] font-bold tracking-tight">Personalizing your plan</h1>
+        <ul className="mt-10 space-y-6">
+          {TASKS.map((t, i) => {
+            const complete = i < row;
+            const current = i === row;
+            return (
+              <li key={t}>
+                <div className="flex items-center justify-between gap-3">
+                  <span className={cx('text-[16px] font-semibold transition', complete || current ? 'text-ink' : 'text-faint')}>{t}</span>
+                  <span className={cx('flex h-6 w-6 items-center justify-center rounded-full transition', complete ? 'bg-brand text-white' : 'bg-subtle')}>
+                    {complete && <Check className="check-pop h-3.5 w-3.5" strokeWidth={3} />}
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-subtle">
+                  <div className="h-full rounded-full bg-brand ease-out" style={{ width: complete ? '100%' : current ? `${fill}%` : '0%', transition: current ? 'width 800ms ease-out' : 'none' }} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {error && <div className="mt-8"><ErrorBox message={error} onRetry={() => setAttempt((a) => a + 1)} /></div>}
+      </div>
+    </div>
+  );
+}
+
+// ───────────────────────── Screen 10: summary ─────────────────────────
+
+function Summary({ p, onNext }: { p: Preview; onNext: () => void }) {
+  const n = p.nutrition;
+  const kcalSplit = n ? [{ k: 'Carbs', g: n.carbs, kcal: n.carbs * 4, tone: 'bg-carbs' }, { k: 'Fats', g: n.fat, kcal: n.fat * 9, tone: 'bg-fat' }, { k: 'Protein', g: n.protein, kcal: n.protein * 4, tone: 'bg-protein' }] : [];
+  const total = kcalSplit.reduce((s, x) => s + x.kcal, 0) || 1;
+  const lb = p.units.weight === 'lb';
+  const w = (kg: number) => `${Math.round(lb ? kgToLb(kg) : kg)} ${p.units.weight}`;
+  const goalLine = p.isMinor
+    ? `${TEEN_GOALS.find((g) => g.value === p.minorGoal)?.title ?? 'Build healthy habits'} with ${p.challenges.length || 1} habit challenge${p.challenges.length === 1 ? '' : 's'} to start.`
+    : p.goalWeightKg && p.weightKg && p.weeksToGoal
+      ? `${p.weightGoal === 'lose' ? 'Lose' : 'Gain'} ${w(Math.abs(p.weightKg - p.goalWeightKg))} in about ${p.weeksToGoal} weeks, at a ${p.pace} pace.`
+      : p.weightGoal === 'lose' ? 'Lose weight gradually with balanced meals.' : p.weightGoal === 'gain' ? 'Gain weight gradually alongside your training.' : 'Maintain your weight with balanced eating and regular activity.';
+
+  return (
+    <div className="min-h-dvh bg-white">
+      <main className="mx-auto w-full max-w-xl px-5 pb-40 pt-[max(env(safe-area-inset-top),24px)] animate-fade-up">
+        <Progress value={1} max={1} className="h-1.5" label="Setup complete" />
+        <div className="mt-8 flex items-center gap-3"><BrandSymbol className="h-9 w-9" /><p className="text-[15px] font-semibold text-muted">{p.firstName}, here’s your plan</p></div>
+        {n ? (
+          <>
+            <p className="mt-6 text-[15px] font-semibold text-muted">{n.growth ? 'Daily energy for healthy growth' : 'Your daily calories'}</p>
+            <p className="mt-1 text-[64px] font-bold leading-none tracking-tight tabular">{n.kcal.toLocaleString()}<span className="ml-2 text-[20px] font-semibold text-muted">kcal</span></p>
+            <p className="mt-3 text-[15px] leading-relaxed text-muted">{n.growth ? 'An amount that supports growing, school and sport — a guide, not a limit. There’s no calorie cutting under 18.' : p.energyNote}</p>
+            <div className="mt-6 flex h-3 overflow-hidden rounded-full bg-subtle">
+              {kcalSplit.map((x) => <div key={x.k} className={cx('h-full', x.tone)} style={{ width: `${(x.kcal / total) * 100}%` }} />)}
+            </div>
+            <div className="mt-3 flex justify-between text-[14px]">
+              {kcalSplit.map((x) => <span key={x.k} className="flex items-center gap-1.5"><span className={cx('h-2.5 w-2.5 rounded-full', x.tone)} />{x.k} <b className="tabular">{x.g} g</b></span>)}
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="mt-6 text-[15px] font-semibold text-muted">Your daily water</p>
+            <p className="mt-1 text-[64px] font-bold leading-none tracking-tight tabular">{fmtWater(p.hydrationMl, p.units.water, false)}<span className="ml-2 text-[20px] font-semibold text-muted">{p.units.water}</span></p>
+            <p className="mt-3 text-[15px] leading-relaxed text-muted">Add your height and weight in Settings any time to see personal calorie and nutrient amounts.</p>
+          </>
+        )}
+
+        <div className="mt-8 rounded-[24px] bg-subtle p-5">
+          <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Your preferences</p>
+          <dl className="mt-3 space-y-2.5 text-[15px]">
+            {[['Diet', p.dietLabel], ['Activity', p.activityLabel], ['Allergies', p.allergies.length ? p.allergies.join(', ') : 'None'], ['Pace', p.pace[0].toUpperCase() + p.pace.slice(1)]].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4"><dt className="text-muted">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>
+            ))}
+          </dl>
+        </div>
+
+        <div className="mt-4 flex gap-4 rounded-[24px] bg-brand-soft p-5">
+          <Target className="mt-0.5 h-6 w-6 shrink-0 text-brand-ink" />
+          <div><p className="text-[16px] font-semibold">Your goal</p><p className="mt-1 text-[15px] leading-relaxed">{goalLine}</p></div>
+        </div>
+      </main>
+      <footer className="pointer-events-none fixed inset-x-0 bottom-0 bg-gradient-to-t from-white via-white to-white/0 pt-8">
+        <div className="pointer-events-auto mx-auto w-full max-w-xl px-5 pb-[max(env(safe-area-inset-bottom),20px)]"><PillButton onClick={onNext}>Continue</PillButton></div>
+      </footer>
+    </div>
+  );
+}
+
+// ───────────────────────── Screen 11: the plan ─────────────────────────
+
+function PlanScreen({ p, onBack }: { p: Preview; onBack: () => void }) {
+  const [going, setGoing] = useState(false);
+  const lb = p.units.weight === 'lb';
+  const proj = p.projection;
+  const shown = (v: number) => (proj?.kind === 'weight' ? Math.round(lb ? kgToLb(v) : v) : v);
+  const unit = proj?.kind === 'weight' ? p.units.weight : 'min/week';
+  const heading = proj?.kind === 'weight' && p.goalWeightKg
+    ? `Reach ${shown(p.goalWeightKg)} ${p.units.weight} by ${fmtDate(proj.goalDate, 'long')}`
+    : p.isMinor ? `Build ${p.challenges.length || 1} healthy habit${p.challenges.length === 1 ? '' : 's'} by ${fmtDate(proj?.goalDate ?? p.today, 'long')}`
+    : p.weightGoal === 'lose' || p.weightGoal === 'gain' ? `${p.weightGoal === 'lose' ? 'Lose' : 'Gain'} weight at a ${p.pace} pace, starting today`
+    : `Stay balanced and active by ${fmtDate(proj?.goalDate ?? p.today, 'long')}`;
+  const meals = p.mealNames.length ? p.mealNames : [{ name: 'oatmeal', slot: 'breakfast' }, { name: 'chicken salad', slot: 'lunch' }, { name: 'salmon rice', slot: 'dinner' }];
+
+  return (
+    <div className="min-h-dvh bg-bg">
+      <header className="mx-auto flex w-full max-w-xl items-center gap-4 px-5 pt-[max(env(safe-area-inset-top),16px)]">
+        <button type="button" onClick={onBack} aria-label="Back" className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-white shadow-card"><ArrowLeft className="h-5 w-5" /></button>
+      </header>
+      <main className="mx-auto w-full max-w-xl px-5 pb-40 pt-4 animate-fade-up">
+        <p className="text-[15px] font-semibold text-brand-ink">Your personalized plan</p>
+        <h1 className="mt-1 text-[30px] font-bold leading-tight tracking-tight">{heading}</h1>
+
+        {proj && (
+          <section className="card mt-6 p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[16px] font-semibold">{proj.kind === 'weight' ? 'Projected progress' : 'Building your activity'}</h2>
+              <span className="text-[13px] text-muted">{unit}</span>
+            </div>
+            <ProjectionChart points={proj.points.map((x) => ({ date: x.date, value: shown(x.value) }))} goal={shown(proj.goal)} />
+            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted">
+              <span className="flex items-center gap-1.5"><span className="h-0.5 w-5 rounded bg-brand" />{proj.kind === 'weight' ? 'Planned weight' : 'Active minutes a week'}</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-brand bg-white" />Goal</span>
+            </div>
+            <p className="mt-2 text-[12px] text-faint">A projection from your answers — real progress varies week to week.</p>
+          </section>
+        )}
+
+        {p.nutrition && (
+          <section className="card mt-4 p-5">
+            <div className="flex items-center gap-2"><UtensilsCrossed className="h-5 w-5 text-brand" /><h2 className="text-[16px] font-semibold">Nutrition</h2></div>
+            <p className="mt-3 text-[34px] font-bold leading-none tabular">{p.nutrition.kcal.toLocaleString()} <span className="text-[16px] font-semibold text-muted">kcal a day</span></p>
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {[['Carbs', p.nutrition.carbs, 'bg-carbs'], ['Fats', p.nutrition.fat, 'bg-fat'], ['Protein', p.nutrition.protein, 'bg-protein']].map(([k, v, tone]) => (
+                <div key={k as string} className="rounded-2xl bg-subtle p-3">
+                  <span className={cx('block h-1.5 w-6 rounded-full', tone as string)} />
+                  <p className="mt-2 text-[13px] text-muted">{k}</p><p className="text-[18px] font-bold tabular">{v} g</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-[14px] text-muted">Build meals around a protein, a whole-grain or starchy carb, and colourful fruit or veg.</p>
+          </section>
+        )}
+
+        <section className="card mt-4 p-5">
+          <h2 className="text-[16px] font-semibold">Meal plan</h2>
+          <div className="mt-3 flex items-center justify-between gap-4">
+            <p className="text-[44px] font-bold leading-none tabular">{p.mealsPerDay}<span className="ml-2 text-[16px] font-semibold text-muted">meals a day</span></p>
+            <div className="flex -space-x-3">{meals.slice(0, 4).map((m, i) => <span key={i} className="rounded-full ring-4 ring-white"><FoodAvatar name={m.name} category={m.slot} size={44} /></span>)}</div>
+          </div>
+          <p className="mt-3 text-[14px] text-muted">Your first week of meals is ready, matched to your diet{p.allergies.length ? ' and allergies' : ''}. Swap any meal you don’t fancy.</p>
+        </section>
+
+        <div className="mt-4 grid grid-cols-2 gap-4">
+          <section className="card p-5">
+            <Droplet className="h-5 w-5 text-water" />
+            <h2 className="mt-2 text-[15px] font-semibold">Daily hydration</h2>
+            <p className="mt-1 text-[28px] font-bold leading-none tabular">{fmtWater(p.hydrationMl, p.units.water)}</p>
+            <p className="mt-2 text-[13px] text-muted">From your age, size and training.</p>
+          </section>
+          <section className="card p-5">
+            <Footprints className="h-5 w-5 text-move" />
+            <h2 className="mt-2 text-[15px] font-semibold">Daily activity</h2>
+            <p className="mt-1 text-[28px] font-bold leading-none tabular">{p.activity.steps.toLocaleString()}</p>
+            <p className="mt-2 text-[13px] text-muted">steps · {p.isMinor ? '60 active min a day' : '150 active min a week'}{p.activity.sessions ? ` · ${p.activity.sessions} sessions planned` : ''}</p>
+          </section>
+        </div>
+
+        <section className="card mt-4 p-5">
+          <h2 className="text-[16px] font-semibold">Personalized for you</h2>
+          <ul className="mt-3 space-y-2.5">
+            {p.considered.map((c) => <li key={c} className="flex items-center gap-3 text-[15px]"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-white"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>{c}</li>)}
+          </ul>
+        </section>
+      </main>
+      <footer className="pointer-events-none fixed inset-x-0 bottom-0 bg-gradient-to-t from-bg via-bg to-bg/0 pt-8">
+        <div className="pointer-events-auto mx-auto w-full max-w-xl px-5 pb-[max(env(safe-area-inset-bottom),20px)]">
+          <PillButton loading={going} onClick={() => { setGoing(true); window.location.href = '/dashboard?welcome=1'; }}>Commit to my goal</PillButton>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+/** Thin green projection line with a timeline and a highlighted goal marker. */
+function ProjectionChart({ points, goal }: { points: { date: string; value: number }[]; goal: number }) {
+  const W = 320, H = 150, PX = 8, PT = 16, PB = 26;
+  const vals = points.map((p) => p.value);
+  let lo = Math.min(...vals, goal), hi = Math.max(...vals, goal);
+  if (hi - lo < 4) { hi += 2; lo -= 2; }
+  const pad = (hi - lo) * 0.15;
+  lo -= pad; hi += pad;
+  const x = (i: number) => PX + (i / Math.max(1, points.length - 1)) * (W - PX * 2);
+  const y = (v: number) => PT + (1 - (v - lo) / (hi - lo)) * (H - PT - PB);
+  const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
+  const last = points.length - 1;
+  const mid = Math.floor(last / 2);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="mt-4 h-auto w-full" role="img" aria-label={`From ${points[0].value} to ${goal} by ${fmtDate(points[last].date, 'long')}`}>
+      {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={PX} x2={W - PX} y1={PT + f * (H - PT - PB)} y2={PT + f * (H - PT - PB)} stroke="rgb(var(--line))" strokeDasharray="3 4" />)}
+      <defs><linearGradient id="proj" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="rgb(var(--brand))" stopOpacity="0.18" /><stop offset="1" stopColor="rgb(var(--brand))" stopOpacity="0" /></linearGradient></defs>
+      <path d={`${path} L${x(last)},${H - PB} L${x(0)},${H - PB} Z`} fill="url(#proj)" />
+      <path d={path} fill="none" stroke="rgb(var(--brand))" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={x(0)} cy={y(points[0].value)} r="4" fill="rgb(var(--brand))" />
+      <circle cx={x(last)} cy={y(goal)} r="7" fill="#fff" stroke="rgb(var(--brand))" strokeWidth="3" />
+      <g transform={`translate(${Math.min(W - 52, x(last) - 26)},${Math.max(2, y(goal) - 30)})`}>
+        <rect width="52" height="20" rx="10" fill="rgb(var(--brand))" />
+        <text x="26" y="14" textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff">{goal}</text>
+      </g>
+      <text x={x(0)} y={H - 6} fontSize="11" fill="rgb(var(--muted))">Today</text>
+      {last > 1 && <text x={x(mid)} y={H - 6} fontSize="11" fill="rgb(var(--muted))" textAnchor="middle">{fmtDate(points[mid].date, 'short')}</text>}
+      <text x={x(last)} y={H - 6} fontSize="11" fill="rgb(var(--muted))" textAnchor="end">{fmtDate(points[last].date, 'short')}</text>
+    </svg>
   );
 }

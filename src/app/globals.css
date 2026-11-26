@@ -2,28 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
-/* FuelWell — monochrome theme: white surfaces, black ink, black primary actions.
-   Colour is reserved for data (water, activity, scores) and status. */
+/* FuelWell — light gray canvas, white cards, near-black text and buttons, green as the main accent.
+   Orange, blue, yellow and purple are kept for nutrients, activity and achievements. */
 :root {
-  --bg: 255 255 255;
+  --bg: 244 244 246; /* #F4F4F6 */
   --surface: 255 255 255;
-  --subtle: 245 245 245;
-  --line: 234 234 234;
-  --line-strong: 200 200 200;
-  --ink: 10 10 10;
-  /* Text greys meet WCAG AA contrast on white: muted ≈ 6.9:1, faint ≈ 4.6:1 */
-  --muted: 92 92 92;
-  --faint: 118 118 118;
+  --subtle: 244 244 246;
+  --line: 234 234 234; /* #EAEAEA */
+  --line-strong: 210 210 214;
+  --ink: 37 37 37; /* #252525 */
+  --button: 32 32 32; /* #202020 */
+  /* Secondary text: muted meets WCAG AA on white (≈5:1); faint (#8C8C8C) is for hints, icons and large text. */
+  --muted: 112 112 112;
+  --faint: 140 140 140;
   /* Data colours for progress bars */
-  --good: 22 163 74;
-  --good-soft: 232 247 237;
-  --carbs: 226 132 18;
-  --fat: 59 120 226;
-  --protein: 222 62 92;
-  --fiber: 34 150 90;
-  --brand: 10 10 10;
-  --brand-soft: 243 243 243;
-  --brand-ink: 10 10 10;
+  --good: 73 180 103;
+  --good-soft: 234 246 237;
+  --carbs: 240 150 40;
+  --fat: 74 132 232;
+  --protein: 226 84 110;
+  --fiber: 73 180 103;
+  --brand: 73 180 103; /* #49B467 */
+  --brand-soft: 234 246 237; /* #EAF6ED */
+  --brand-ink: 39 131 72; /* #278348 */
+  --gold: 242 184 36;
+  --gold-soft: 254 246 221;
   --water: 46 125 230;
   --water-soft: 237 244 253;
   --move: 232 112 40;
@@ -46,13 +49,13 @@ body { @apply bg-bg text-ink antialiased; font-feature-settings: 'cv11', 'ss01';
 
 @layer components {
   /* min-w-0: cards inside grids may shrink below their text's width (long names truncate instead of widening the page). */
-  .card { @apply min-w-0 rounded-2xl border border-line bg-surface; }
-  .card-pad { @apply p-4 sm:p-5; }
+  .card { @apply min-w-0 rounded-[24px] border border-line/70 bg-surface shadow-card; }
+  .card-pad { @apply p-5; }
   .btn { @apply inline-flex h-10 select-none items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-all duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40; }
   .btn-sm { @apply h-8 px-3 text-[13px]; }
   .btn-lg { @apply h-12 px-6 text-[15px]; }
   .btn-icon { @apply h-9 w-9 px-0; }
-  .btn-primary { @apply bg-ink text-white hover:bg-black/85; }
+  .btn-primary { @apply bg-button text-white hover:bg-black; }
   .btn-secondary { @apply border border-line bg-surface text-ink hover:bg-subtle; }
   .btn-soft { @apply bg-subtle text-ink hover:bg-line; }
   .btn-ghost { @apply text-muted hover:bg-subtle hover:text-ink; }
@@ -63,7 +66,7 @@ body { @apply bg-bg text-ink antialiased; font-feature-settings: 'cv11', 'ss01';
   .label { @apply mb-1.5 block text-[13px] font-medium text-ink; }
   .hint { @apply mt-1 text-xs text-muted; }
   .chip { @apply inline-flex min-h-[36px] cursor-pointer select-none items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[13px] font-medium text-ink transition hover:border-faint; }
-  .chip-on { @apply border-ink bg-ink text-white hover:border-ink; }
+  .chip-on { @apply border-brand bg-brand-soft text-brand-ink hover:border-brand; }
   .badge { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold; }
   .h-page { @apply text-[24px] font-bold tracking-tight sm:text-[28px]; }
   .h-section { @apply text-[15px] font-semibold tracking-tight; }
@@ -89,6 +92,26 @@ body { @apply bg-bg text-ink antialiased; font-feature-settings: 'cv11', 'ss01';
 @keyframes code-draw { to { stroke-dashoffset: 0; } }
 .code-shake { animation: code-shake .35s ease-in-out; }
 @keyframes code-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+/* Number wheel (onboarding pickers) */
+.wheel { scroll-snap-type: y mandatory; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); }
+.wheel > * { scroll-snap-align: center; }
+
+/* Pace slider: native range for keyboard and touch, drawn as a round handle over a green track. */
+.pace-range { -webkit-appearance: none; appearance: none; background: transparent; }
+.pace-range::-webkit-slider-runnable-track { height: 40px; background: transparent; }
+.pace-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 32px; height: 32px; margin-top: 4px; border-radius: 9999px; background: #fff; border: 5px solid rgb(var(--brand)); box-shadow: 0 2px 10px rgb(0 0 0 / .18); transition: transform .15s; }
+.pace-range:active::-webkit-slider-thumb { transform: scale(1.1); }
+.pace-range::-moz-range-track { background: transparent; }
+.pace-range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 9999px; background: #fff; border: 5px solid rgb(var(--brand)); box-shadow: 0 2px 10px rgb(0 0 0 / .18); }
+.pace-range:focus-visible { outline: none; }
+.pace-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px rgb(var(--brand) / .3); }
+
+/* Quick-action panel and sheets */
+@keyframes pop-in { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+.pop-in { animation: pop-in .22s cubic-bezier(.2,.8,.2,1) both; transform-origin: bottom right; }
+@keyframes fill-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.check-pop { animation: pop-in .25s ease-out both; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

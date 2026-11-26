@@ -1,5 +1,5 @@
 import type { UserCtx } from '../context';
-import { GAIN_KG_PER_WEEK, LOSE_KG_PER_WEEK } from '../shared/weight';
+import { weeklyRate } from '../shared/weight';
 
 // Energy & macro estimates follow widely used professional references:
 //  • Resting energy: Mifflin–St Jeor equation
@@ -111,7 +111,7 @@ export function computeTargets(ctx: UserCtx): Targets {
     const lose = ctx.weightGoal === 'lose';
     const diff = lose ? ctx.weightKg - ctx.goalWeightKg : ctx.goalWeightKg - ctx.weightKg;
     const reached = diff <= 0;
-    goalWeight = { kg: ctx.goalWeightKg, reached, weeks: reached ? 0 : Math.ceil(diff / (lose ? LOSE_KG_PER_WEEK : GAIN_KG_PER_WEEK)) };
+    goalWeight = { kg: ctx.goalWeightKg, reached, weeks: reached ? 0 : Math.ceil(diff / weeklyRate(ctx.weightGoal, ctx.goalPace)) };
   }
 
   const w = ctx.weightKg;
@@ -127,12 +127,15 @@ export function computeTargets(ctx: UserCtx): Targets {
   if (goalWeight?.reached) {
     note = 'You’ve reached your goal weight — this amount helps you maintain it.';
   } else if (wm.status === 'active' && ctx.weightGoal === 'lose') {
-    adjustment = -Math.min(500, Math.round(tdee * 0.15));
+    // ~7,700 kcal per kg, capped as a share of energy needs so the deficit stays moderate.
+    const cap = { slow: 0.1, optimal: 0.15, fast: 0.2 }[ctx.goalPace];
+    adjustment = -Math.min(Math.round((weeklyRate('lose', ctx.goalPace) * 7700) / 7), Math.round(tdee * cap));
     const floor = Math.max(bmr * 1.1, ctx.gender === 'male' ? 1500 : 1200);
     if (tdee + adjustment < floor) adjustment = Math.round(floor - tdee);
-    note = 'A moderate, gradual adjustment (about 0.25–0.5 kg / 0.5–1 lb per week). It never drops below your estimated resting needs — no crash dieting.';
+    note = `A gradual adjustment for your ${ctx.goalPace} pace (up to about ${weeklyRate('lose', ctx.goalPace)} kg a week). It never drops below your estimated resting needs — no crash dieting.`;
   } else if (wm.status === 'active' && ctx.weightGoal === 'gain') {
-    adjustment = Math.min(400, Math.round(tdee * 0.1));
+    const cap = { slow: 0.06, optimal: 0.1, fast: 0.15 }[ctx.goalPace];
+    adjustment = Math.min(Math.round((weeklyRate('gain', ctx.goalPace) * 7700) / 7), Math.round(tdee * cap));
     note = 'A modest surplus to support gradual weight or muscle gain alongside your training.';
   }
   if (goalWeight && !goalWeight.reached) note += ` At this pace you could reach your goal weight in about ${goalWeight.weeks} week${goalWeight.weeks === 1 ? '' : 's'}.`;
@@ -147,9 +150,24 @@ export function computeTargets(ctx: UserCtx): Targets {
     ppk = 0.8;
     guidance.push('Because you listed a kidney condition, protein is kept at the general guideline. Please confirm protein needs with your nephrologist or dietitian.');
   }
-  const proteinG = Math.round(w * ppk);
-  const fatG = Math.round((target * 0.28) / 9);
-  const carbsG = Math.max(0, Math.round((target - proteinG * 4 - fatG * 9) / 4));
+  // The diet style chosen at sign-up shapes the split between carbohydrate and fat.
+  const style = ctx.dietStyle;
+  if (style === 'high_protein' && !ctx.health.conditions.includes('kidney')) ppk = Math.max(ppk, 1.8);
+  let proteinG = Math.round(w * ppk);
+  let fatG: number;
+  let carbsG: number;
+  if (style === 'keto') {
+    carbsG = Math.min(50, Math.round((target * 0.08) / 4));
+    proteinG = Math.min(proteinG, Math.round((target * 0.25) / 4));
+    fatG = Math.max(0, Math.round((target - carbsG * 4 - proteinG * 4) / 9));
+  } else if (style === 'low_carb') {
+    carbsG = Math.round((target * 0.25) / 4);
+    fatG = Math.max(0, Math.round((target - carbsG * 4 - proteinG * 4) / 9));
+  } else {
+    fatG = Math.round((target * (style === 'paleo' ? 0.35 : 0.28)) / 9);
+    carbsG = Math.max(0, Math.round((target - proteinG * 4 - fatG * 9) / 4));
+  }
+  if (style === 'keto') guidance.push('Ketogenic eating keeps carbohydrate very low. If you have diabetes or take medication, check with your doctor first.');
   const fiberG = Math.round((target / 1000) * 14);
 
   if (ctx.goals.includes('endurance') || ctx.runs) guidance.push('Carbohydrates are your main fuel for endurance work — prioritise them around longer sessions.');

@@ -154,6 +154,7 @@ model Profile {
   screening          String  @default("{}") // JSON health screening answers for weight management
   householdSize      Int     @default(1)
   hydrationGoalMl    Int? // user override
+  goalPace           String  @default("optimal") // slow | optimal | fast (weight rate for adults, habit pace otherwise)
   updatedAt          DateTime @updatedAt
   user               User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -191,6 +192,7 @@ model FoodPreferences {
   milk            Boolean  @default(true)
   cheese          Boolean  @default(true)
   plantProtein    Boolean  @default(true)
+  dietStyle       String   @default("balanced") // balanced | vegetarian | vegan | paleo | keto | high_protein | low_carb
   foodRatings     String   @default("{}") // JSON { [foodKey]: like | neutral | dislike | cannot }
   extraLikes      String? // comma separated
   extraDislikes   String? // comma separated
@@ -238,6 +240,7 @@ model UserSettings {
   hydrationIntervalMin Int     @default(120)
   maxPerDay            Int     @default(8)
   routineOverrides     String  @default("[]") // JSON user edits to the daily routine
+  prefs                String  @default("{}") // JSON display preferences: { hiddenCards: string[], showCalories: boolean }
   user                 User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 

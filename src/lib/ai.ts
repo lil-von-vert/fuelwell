@@ -27,7 +27,7 @@ const SAFETY = `Safety rules you must always follow:
 /** Plain-language profile summary injected into every AI request. */
 export function profileSummary(ctx: UserCtx) {
   const lines: string[] = [];
-  lines.push(`Name: ${ctx.firstName}. Age: ${ctx.age}${ctx.isMinor ? ' (MINOR — do not give calorie numbers, calorie targets, macro targets, weight-loss advice or fasting advice; focus on balanced eating, growth, sport performance and positive habits; suggest involving a parent/guardian and healthcare professional where appropriate)' : ''}.`);
+  lines.push(`Name: ${ctx.firstName}. Age: ${ctx.age}${ctx.isMinor ? ' (MINOR — never give calorie targets, macro targets, calorie deficits, weight-loss advice or fasting advice, and never call a food good or bad because of its calories; estimating the calories and nutrients in a food or recipe is fine and expected, because the app shows those numbers to everyone; focus on balanced eating, growth, sport performance and positive habits; suggest involving a parent/guardian and healthcare professional where appropriate)' : ''}.`);
   if (ctx.country) lines.push(`Country: ${ctx.country}.`);
   const avoid = [
     ...ctx.allergies.map((a) => `${labelOf(ALLERGENS, a)} (ALLERGY)`),

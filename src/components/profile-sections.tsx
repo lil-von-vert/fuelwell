@@ -10,14 +10,15 @@ import { DAY_SHORT, ageOn } from '@/lib/shared/dates';
 import { checkGoalWeight } from '@/lib/shared/weight';
 
 export type Commitment = { label: string; days: number[]; start: string; end: string; kind?: string };
+export type DietStyle = 'balanced' | 'vegetarian' | 'vegan' | 'paleo' | 'keto' | 'high_protein' | 'low_carb';
 export type ProfileData = {
   onboardingComplete: boolean;
   account: { username: string; email: string };
   basic: { firstName: string; lastName: string; dateOfBirth: string; gender: string | null; heightCm: number | null; weightKg: number | null; measurementSystem: 'metric' | 'imperial'; weightUnit: 'kg' | 'lb'; waterUnit: 'ml' | 'l' | 'oz' | 'cup'; country: string; timezone: string };
   health: { allergies: string[]; allergyOther: string; intolerances: string[]; restrictions: string[]; conditions: string[]; medications: string; injuries: string; professionalDiet: boolean; professionalDietNote: string; otherConsiderations: string };
   athletic: { activityLevel: string; exerciseDays: number; workoutMinutes: number; exerciseTypes: string[]; sports: string[]; competitive: boolean; martialArts: boolean; liftsWeights: boolean; doesCardio: boolean; runs: boolean; teamSports: boolean; walksRegularly: boolean; fitnessExperience: string; athleteLevel: string; dailyDemand: string; sleepHours: number | null; exerciseTimeAvail: number; equipment: string[] };
-  goals: { goals: string[]; weightGoal: string; screening: Record<string, boolean>; householdSize: number; hydrationGoalMl?: number | null; goalWeightKg?: number | null };
-  food: { meats: string[]; vegetarian: boolean; vegan: boolean; eggs: boolean; dairy: boolean; yogurt: boolean; milk: boolean; cheese: boolean; plantProtein: boolean; foodRatings: Record<string, string>; extraLikes: string; extraDislikes: string };
+  goals: { goals: string[]; weightGoal: string; screening: Record<string, boolean>; householdSize: number; hydrationGoalMl?: number | null; goalWeightKg?: number | null; goalPace?: 'slow' | 'optimal' | 'fast' };
+  food: { meats: string[]; vegetarian: boolean; vegan: boolean; eggs: boolean; dairy: boolean; yogurt: boolean; milk: boolean; cheese: boolean; plantProtein: boolean; foodRatings: Record<string, string>; extraLikes: string; extraDislikes: string; dietStyle?: DietStyle };
   meals: { mealsPerDay: number; mealStyle: string; eatsBreakfast: boolean; bringsLunch: boolean; cooksAtHome: string; restaurantFreq: string; takeoutFreq: string; prefersQuick: boolean; prepTimeMin: number; budget: string; hasFridge: boolean; hasMicrowave: boolean };
   schedule: { occupation: string; wakeTime: string; sleepTime: string; startTime: string | null; endTime: string | null; workDays: number[]; breakfastTime: string; lunchTime: string; dinnerTime: string; exerciseTime: string | null; exerciseDays: number[]; commitments: Commitment[]; freeTime: string };
 };

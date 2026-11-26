@@ -37,7 +37,7 @@ async function computeWeek(ctx: UserCtx, weekStart: string) {
   for (const h of HABITS) byHabit[h.key] = week.filter((d) => d.hasData && d.habits[h.key]?.done).length;
   const most = Object.entries(byHabit).sort((a, b) => b[1] - a[1])[0];
   const newAch = await db.userAchievement.findMany({ where: { userId: ctx.userId, unlockedAt: { gte: new Date(weekStart + 'T00:00:00Z'), lte: new Date(addDays(end, 1) + 'T00:00:00Z') } }, include: { achievement: true } });
-  const doneCh = await db.userChallenge.findMany({ where: { userId: ctx.userId, status: 'completed', completedAt: { gte: new Date(weekStart + 'T00:00:00Z'), lte: new Date(addDays(end, 1) + 'T00:00:00Z') } }, include: { challenge: true } });
+  const doneCh = await db.userChallenge.findMany({ where: { userId: ctx.userId, status: { in: ['completed', 'collected'] }, completedAt: { gte: new Date(weekStart + 'T00:00:00Z'), lte: new Date(addDays(end, 1) + 'T00:00:00Z') } }, include: { challenge: true } });
 
   return {
     weekStart, weekEnd: end, daysCovered: days.length, isMinor: ctx.isMinor,

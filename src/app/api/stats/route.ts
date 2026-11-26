@@ -1,16 +1,30 @@
 import { db, parseJson } from '@/lib/db';
 import { json, q, withCtx } from '@/lib/api';
-import { addDays, dateRange, weekStartOf } from '@/lib/shared/dates';
+import { addDays, dateRange, daysBetween, weekStartOf } from '@/lib/shared/dates';
 import type { Group } from '@/lib/shared/foods';
 import { loadRange, waterByDate } from '@/lib/tracking';
-import { hydrationBase } from '@/lib/nutrition/targets';
+import { hydrationBase, recommendedIntake } from '@/lib/nutrition/targets';
+import { workoutKcal } from '@/lib/shared/burn';
 
-// GET /api/stats?range=7|30|90|365 — every number here is computed from the user's own logs.
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+// GET /api/stats?start=YYYY-MM-DD&end=YYYY-MM-DD (or ?range=7|30|90|365 ending today).
+// Every number here is computed from the user's own logs; days in the future are left out.
 export const GET = withCtx(async (req, ctx) => {
-  const range = Math.min(365, Math.max(7, Number(q(req, 'range') ?? 30)));
-  const end = ctx.today;
-  const start = addDays(end, -(range - 1));
+  let start: string, end: string;
+  const qs = q(req, 'start'), qe = q(req, 'end');
+  if (qs && qe && DAY.test(qs) && DAY.test(qe) && qs <= qe) {
+    start = qs;
+    end = qe > ctx.today ? ctx.today : qe;
+    if (start > end) start = end;
+    if (daysBetween(start, end) > 366) start = addDays(end, -366);
+  } else {
+    const r = Math.min(365, Math.max(7, Number(q(req, 'range') ?? 30)));
+    end = ctx.today;
+    start = addDays(end, -(r - 1));
+  }
   const days = dateRange(start, end);
+  const range = days.length;
   const d = await loadRange(ctx.userId, start, end);
   const g = (i: { groups: string }) => parseJson<Group[]>(i.groups, []);
 
@@ -65,7 +79,22 @@ export const GET = withCtx(async (req, ctx) => {
   // Fitness
   const byType: Record<string, number> = {};
   for (const w of d.workouts) byType[w.type] = (byType[w.type] ?? 0) + 1;
-  const minutesByDay = days.map((day) => ({ date: day, minutes: d.workouts.filter((w) => w.date === day).reduce((s, w) => s + w.durationMin, 0), steps: d.activity.filter((a) => a.date === day).reduce((m, a) => Math.max(m, a.steps ?? 0), 0) || null, sleep: d.activity.filter((a) => a.date === day).reduce((m, a) => Math.max(m, a.sleepMinutes ?? 0), 0) || null }));
+  const kg = ctx.weightKg ?? 60;
+  const minutesByDay = days.map((day) => {
+    const ws = d.workouts.filter((w) => w.date === day);
+    const act = d.activity.filter((a) => a.date === day);
+    const steps = act.reduce((m, a) => Math.max(m, a.steps ?? 0), 0) || null;
+    const workoutMin = ws.reduce((s, w) => s + w.durationMin, 0);
+    return {
+      date: day, minutes: workoutMin, workouts: ws.length,
+      active: Math.max(workoutMin, act.reduce((m, a) => Math.max(m, a.activeMinutes ?? 0), 0)),
+      steps, sleep: act.reduce((m, a) => Math.max(m, a.sleepMinutes ?? 0), 0) || null,
+      kcal: ws.reduce((s, w) => s + workoutKcal(w.type, w.durationMin, kg, w.effort), 0) + Math.round((steps ?? 0) * 0.04 * (kg / 70)),
+    };
+  });
+  const rec = recommendedIntake(ctx);
+  const workoutList = [...d.workouts].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 30)
+    .map((w) => ({ id: w.id, date: w.date, type: w.type, title: w.title, minutes: w.durationMin, kcal: workoutKcal(w.type, w.durationMin, kg, w.effort) }));
   const totalMin = d.workouts.reduce((s, w) => s + w.durationMin, 0);
 
   // Hydration
@@ -76,7 +105,8 @@ export const GET = withCtx(async (req, ctx) => {
   const progress = await db.progressEntry.findMany({ where: { userId: ctx.userId }, orderBy: { date: 'asc' } });
 
   return json({
-    range, start, end, isMinor: ctx.isMinor, units: ctx.units,
+    range, start, end, today: ctx.today, isMinor: ctx.isMinor, units: ctx.units,
+    goal: rec ? { kcal: rec.kcal, protein: rec.protein, carbs: rec.carbs, fat: rec.fat, fiber: rec.fiber, growth: rec.growth } : null,
     meals: { total: d.entries.length, byCategory, topFoods, favorites, daysLogged: loggedDays.size, perDay: days.map((x) => ({ date: x, count: d.entries.filter((e) => e.date === x).length })) },
     nutrition: {
       avg: sVals.length ? Math.round(sVals.reduce((a, b) => a + b, 0) / sVals.length) : null,
@@ -87,7 +117,7 @@ export const GET = withCtx(async (req, ctx) => {
       estimates,
       improvement: sVals.length >= 4 ? Math.round(avgOf(scores.slice(Math.floor(scores.length / 2)).map((s) => s.score)) - avgOf(scores.slice(0, Math.floor(scores.length / 2)).map((s) => s.score))) : null,
     },
-    fitness: { total: d.workouts.length, minutes: totalMin, perWeek: Math.round((d.workouts.length / (range / 7)) * 10) / 10, byType, byDay: minutesByDay, activeDays: new Set(d.workouts.map((w) => w.date)).size },
+    fitness: { total: d.workouts.length, minutes: totalMin, perWeek: Math.round((d.workouts.length / (range / 7)) * 10) / 10, byType, byDay: minutesByDay, activeDays: new Set(d.workouts.map((w) => w.date)).size, list: workoutList },
     hydration: { goalMl: goal, avg: wLogged.length ? Math.round(wLogged.reduce((s, x) => s + x.ml, 0) / wLogged.length) : null, goalDays: waterDays.filter((x) => x.ml >= goal).length, daysLogged: wLogged.length, byDay: waterDays },
     weekly, monthly,
     progress: progress.map((p) => ({ id: p.id, date: p.date, weightKg: p.weightKg, waistCm: p.waistCm, restingHr: p.restingHr, notes: p.notes })),

@@ -4,7 +4,7 @@ import { body, json, withCtx } from '@/lib/api';
 import { aiConfigured, aiErrorMessage, structured, systemPrompt } from '@/lib/ai';
 import { HttpError, rateLimit } from '@/lib/auth';
 import { ingredientConflict } from '@/lib/nutrition/planner';
-import { groupsOf } from '@/lib/shared/foods';
+import { groupsOf, lacksNutrition } from '@/lib/shared/foods';
 
 export const maxDuration = 60;
 
@@ -22,7 +22,7 @@ const schema = z.object({
   note: z.string().max(500).optional(),
 }).refine((d) => (d.image && d.mediaType) || d.text, { message: 'Add a photo or describe what you ate.' });
 
-const ITEM_RULES = `For each distinct food: name, likely ingredients, an approximate portion description (e.g. "about 1 cup", "1 medium fillet (~150 g)"), estimated grams if possible, confidence, food groups (from: fruit, vegetable, whole_grain, grain, protein, dairy, legume, nuts_seeds, healthy_fat, treat, beverage), whether it is a protein/carbohydrate/fat source and fiber-rich, and an ESTIMATED calories/protein/carbs/fat/fiber for the portion.`;
+const ITEM_RULES = `For each distinct food: name, likely ingredients, an approximate portion description (e.g. "about 1 cup", "1 medium fillet (~150 g)"), estimated grams if possible, confidence, food groups (from: fruit, vegetable, whole_grain, grain, protein, dairy, legume, nuts_seeds, healthy_fat, treat, beverage), whether it is a protein/carbohydrate/fat source and fiber-rich, and an ESTIMATED calories/protein/carbs/fat/fiber for the portion. Always give your best real estimate for every food, for every user including teens: these numbers describe the food, they are not a target. Use 0 only for something that truly has none, like water.`;
 const FEEDBACK_RULE = 'balance_feedback: one or two encouraging sentences about the meal’s balance (food groups, fiber, protein) — no calorie judgement and no advice to eat less.';
 
 // POST /api/scan — Claude estimates the foods in a photo, or in a typed description. Returns ESTIMATES the user can edit before saving.
@@ -78,6 +78,8 @@ ${FEEDBACK_RULE}`,
       },
       maxTokens: 2500,
     });
+    // Never hand back a meal with no numbers: saving it would add nothing to today's totals.
+    if (r.is_food && lacksNutrition(r.items ?? [])) throw new HttpError(502, 'Couldn’t work out the calories for this. Try again, or type the numbers yourself.');
     const items = (r.items ?? []).map((i) => ({
       ...i,
       groups: i.groups?.length ? i.groups : groupsOf(`${i.name} ${i.ingredients.join(' ')}`),

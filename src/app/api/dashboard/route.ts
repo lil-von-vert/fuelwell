@@ -1,6 +1,8 @@
 import { db } from '@/lib/db';
 import { json, withCtx } from '@/lib/api';
-import { addDays, hmToMin } from '@/lib/shared/dates';
+import { addDays, dateRange, hmToMin, weekStartOf } from '@/lib/shared/dates';
+import { pointsFor } from '@/lib/engagement';
+import { readPrefs } from '@/lib/prefs';
 import { fastingEligibility } from '@/lib/fasting';
 import { ensureDay } from '@/lib/nutrition/planner';
 import { dayView } from '@/lib/meals-view';
@@ -78,8 +80,35 @@ export const GET = withCtx(async (_req, ctx) => {
 
   const foodGroupsToday =new Set(data.entries.filter((e) => e.date === ctx.today).flatMap((e) => e.items.flatMap((i) => JSON.parse(i.groups || '[]') as string[]))).size;
 
+  // Today's food diary (scanned meals keep their photo).
+  const entries = data.entries.filter((e) => e.date === ctx.today).sort((a, b) => a.time.localeCompare(b.time)).map((e) => {
+    const withKcal = e.items.filter((i) => i.calories != null);
+    const one = e.items.length === 1 ? e.items[0] : null;
+    return {
+      id: e.id, name: e.name, category: e.category, time: e.time, photo: e.photoThumb ?? null,
+      kcal: withKcal.length ? Math.round(withKcal.reduce((s, i) => s + (i.calories ?? 0), 0)) : null,
+      serving: one ? one.portion || (one.quantity ? `${one.quantity} ${one.unit ?? ''}`.trim() : null) : `${e.items.length} items`,
+    };
+  });
+
+  // This week (Mon–Sun): active minutes from workouts or a connected/manual activity log.
+  const ws = weekStartOf(ctx.today);
+  const week = dateRange(ws, addDays(ws, 6)).map((date) => {
+    const wMin = data.workouts.filter((w) => w.date === date).reduce((s, w) => s + w.durationMin, 0);
+    const act = data.activity.filter((a) => a.date === date);
+    const minutes = Math.max(wMin, 0, ...act.map((a) => a.activeMinutes ?? 0));
+    const steps = Math.max(0, ...act.map((a) => a.steps ?? 0));
+    return { date, minutes, steps, workouts: data.workouts.filter((w) => w.date === date).length, active: wMin > 0 || minutes >= 30 || steps >= 7500 };
+  });
+  const sleepToday = Math.max(0, ...data.activity.filter((a) => a.date === ctx.today).map((a) => a.sleepMinutes ?? 0)) || null;
+  const yesterdayMin = data.workouts.filter((w) => w.date === addDays(ctx.today, -1)).reduce((s, w) => s + w.durationMin, 0);
+  const [points, prefs] = await Promise.all([pointsFor(ctx.userId), readPrefs(ctx.userId)]);
+
   return json({
-    firstName: ctx.firstName, today: ctx.today, nowHM: ctx.nowHM, isMinor: ctx.isMinor, units: ctx.units, aiConfigured: aiConfigured(),
+    firstName: ctx.firstName, lastName: ctx.lastName, today: ctx.today, nowHM: ctx.nowHM, isMinor: ctx.isMinor, units: ctx.units, aiConfigured: aiConfigured(),
+    entries, week, points, prefs,
+    activeMinutes: week.find((w) => w.date === ctx.today)?.minutes ?? 0,
+    recovery: { sleepMin: sleepToday, sleepTarget: ctx.isMinor ? 480 : 420, yesterdayMin },
     meals,
     intake,
     mealsLoggedToday: data.entries.filter((e) => e.date === ctx.today).length,

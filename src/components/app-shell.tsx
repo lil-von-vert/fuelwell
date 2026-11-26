@@ -1,32 +1,36 @@
 'use client';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, LogOut, Plus } from 'lucide-react';
+import { Activity, Bell, Camera, Droplet, Dumbbell, LineChart, LogOut, MessageSquareText, Plus, Search, X } from 'lucide-react';
 import { Logo, LogoMark } from './logo';
-import { BOTTOM_NAV, QUICK_ADD, SIDEBAR } from './nav';
+import { BOTTOM_NAV, SIDEBAR } from './nav';
 import { cx } from './ui';
 import { api, changed } from '@/lib/client';
 import { useToast } from './toast';
+import { ActivityModal, AddWorkoutModal, ProgressModal, WaterModal } from './quick-actions';
+import type { WaterUnit } from '@/lib/shared/units';
 
 type Me = { firstName: string; lastName: string; username: string; unread: number; browserNotifications: boolean };
+type MeLive = { today: string; units: { water: WaterUnit; weight: 'kg' | 'lb' }; aiConfigured: boolean; weightKg: number | null; unread: number };
 
 function isActive(path: string, href: string) {
   return path === href || (href !== '/dashboard' && path.startsWith(href + '/'));
 }
+/** Pages that draw their own full-width header on phones. */
+const IMMERSIVE = ['/dashboard', '/challenges', '/stats', '/settings'];
 
-/** Pages reached from "More"/"Profile" keep that tab highlighted. */
-const MORE_PAGES = ['/settings', '/notifications', '/integrations', '/routine', '/assistant', '/learn', '/challenges', '/reports', '/habits', '/hydration', '/fasting', '/events', '/grocery'];
-function moreActive(path: string) {
-  return MORE_PAGES.some((p) => path === p || path.startsWith(p + '/'));
-}
+type Sheet = 'workout' | 'water' | 'activity' | 'progress' | null;
 
 export function AppShell({ me, children }: { me: Me; children: React.ReactNode }) {
   const path = usePathname();
+  const router = useRouter();
   const [unread, setUnread] = useState(me.unread);
   const toast = useToast();
   const lastFire = useRef(0);
   const [quick, setQuick] = useState(false);
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [live, setLive] = useState<MeLive | null>(null);
 
   // In-app notification runner: asks the server for due reminders once a minute while the app is open.
   const tick = useCallback(async () => {
@@ -44,27 +48,42 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
     } catch { /* offline or signed out */ }
   }, [toast]);
 
+  const loadMe = useCallback(() => api<MeLive>('/api/me').then((m) => { setLive(m); setUnread(m.unread); }).catch(() => {}), []);
   useEffect(() => {
     tick();
+    loadMe();
     const t = setInterval(tick, 60_000);
     const onVis = () => document.visibilityState === 'visible' && tick();
     document.addEventListener('visibilitychange', onVis);
-    const onChange = () => api<{ unread: number }>('/api/me').then((m) => setUnread(m.unread)).catch(() => {});
-    window.addEventListener('fw:changed', onChange);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('fw:changed', onChange); };
-  }, [tick]);
+    window.addEventListener('fw:changed', loadMe);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('fw:changed', loadMe); };
+  }, [tick, loadMe]);
+
+  // Close the panel with Escape.
+  useEffect(() => {
+    if (!quick) return;
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && setQuick(false);
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [quick]);
+  useEffect(() => setQuick(false), [path]);
 
   async function logout() {
     await api('/api/auth/logout', { method: 'POST' });
     window.location.href = '/login';
   }
 
-  const bell = (
-    <Link href="/notifications" className="relative btn btn-ghost btn-icon" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}>
-      <Bell className="h-5 w-5" />
-      {unread > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white">{unread > 9 ? '9+' : unread}</span>}
-    </Link>
-  );
+  const ai = live?.aiConfigured ?? false;
+  const actions: { label: string; desc: string; icon: typeof Plus; run: () => void; show?: boolean }[] = [
+    { label: 'Add food', desc: 'Search, pick a serving or type numbers', icon: Search, run: () => router.push('/log') },
+    { label: 'Describe a meal', desc: 'Type what you ate — AI estimates it', icon: MessageSquareText, run: () => router.push('/log?describe=1'), show: ai },
+    { label: 'Scan food', desc: 'Take a photo of your meal', icon: Camera, run: () => router.push('/scanner'), show: ai },
+    { label: 'Log workout', desc: 'Type, minutes and calories burned', icon: Dumbbell, run: () => setSheet('workout') },
+    { label: 'Log water', desc: 'Glass, bottle or your own amount', icon: Droplet, run: () => setSheet('water') },
+    { label: 'Record activity', desc: 'Steps, active minutes and sleep', icon: Activity, run: () => setSheet('activity') },
+    { label: 'Track fitness progress', desc: 'Weight and body measurements', icon: LineChart, run: () => setSheet('progress') },
+  ];
+  const immersive = IMMERSIVE.includes(path);
 
   return (
     <div className="min-h-dvh md:flex">
@@ -76,10 +95,10 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
         </div>
         <nav className="no-scrollbar mt-2 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
           {SIDEBAR.map((it) => {
-            const on = isActive(path, it.href) || (it.href === '/me' && moreActive(path));
+            const on = isActive(path, it.href);
             return (
               <Link key={it.href} href={it.href} title={it.label}
-                className={cx('group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition md:justify-center lg:justify-start', on ? 'bg-subtle text-ink' : 'text-muted hover:bg-subtle hover:text-ink')}>
+                className={cx('group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition md:justify-center lg:justify-start', on ? 'bg-brand-soft text-brand-ink' : 'text-muted hover:bg-subtle hover:text-ink')}>
                 <it.icon className="h-5 w-5 shrink-0" />
                 <span className="hidden lg:inline">{it.label}</span>
               </Link>
@@ -98,46 +117,76 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       </aside>
 
       <div className="min-w-0 flex-1">
-        {/* Top bar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-bg/85 px-4 backdrop-blur md:h-16 md:px-6">
+        {/* Top bar (pages with their own header hide it on phones) */}
+        <header className={cx('sticky top-0 z-30 h-14 items-center justify-between border-b border-line bg-bg/85 px-4 backdrop-blur md:flex md:h-16 md:px-6', immersive ? 'hidden' : 'flex')}>
           <Link href="/dashboard" className="md:hidden"><Logo /></Link>
           <div className="hidden text-sm text-muted md:block">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-          <div className="flex items-center gap-1">{bell}</div>
+          <Link href="/notifications" className="relative btn btn-ghost btn-icon" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}>
+            <Bell className="h-5 w-5" />
+            {unread > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white">{unread > 9 ? '9+' : unread}</span>}
+          </Link>
         </header>
-        <main id="main" className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-12 md:pt-6">{children}</main>
+        <main id="main" className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-32 pt-5 sm:px-6 md:pb-12 md:pt-6">{children}</main>
       </div>
 
-      {/* Phones: floating pill navigation + round quick-add button */}
-      {quick && <button className="fixed inset-0 z-40 bg-black/30 md:hidden" aria-label="Close" onClick={() => setQuick(false)} />}
-      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-4 pb-[max(env(safe-area-inset-bottom),14px)] md:hidden" aria-label="Primary">
-        {quick && (
-          <div className="pointer-events-auto mb-3 ml-auto grid w-full max-w-sm grid-cols-2 gap-2 rounded-[28px] bg-surface p-3 shadow-pop">
-            {QUICK_ADD.map((it) => (
-              <Link key={it.href} href={it.href} onClick={() => setQuick(false)} className="flex flex-col items-center gap-2 rounded-2xl bg-subtle px-3 py-4 text-[15px] font-semibold active:scale-[0.98]">
-                <it.icon className="h-7 w-7" />{it.label}
-              </Link>
-            ))}
+      {/* Quick-action panel (all screen sizes) */}
+      {quick && <button className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" aria-label="Close quick actions" onClick={() => setQuick(false)} />}
+      {quick && (
+        <div role="dialog" aria-label="Quick actions" className="pop-in fixed bottom-[calc(max(env(safe-area-inset-bottom),14px)+88px)] right-4 z-50 w-[min(360px,calc(100vw-32px))] rounded-[28px] bg-[#202020] p-3 text-white shadow-pop md:bottom-28 md:right-8">
+          <div className="flex items-center justify-between px-3 pb-2 pt-1">
+            <p className="text-[17px] font-semibold">Quick add</p>
+            <button type="button" onClick={() => setQuick(false)} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"><X className="h-5 w-5" /></button>
           </div>
-        )}
+          <ul>
+            {actions.filter((a) => a.show !== false).map((a) => (
+              <li key={a.label}>
+                <button type="button" onClick={() => { setQuick(false); a.run(); }} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition hover:bg-white/10 active:bg-white/15">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10"><a.icon className="h-5 w-5" /></span>
+                  <span className="min-w-0"><span className="block text-[15px] font-semibold">{a.label}</span><span className="block truncate text-[13px] text-white/60">{a.desc}</span></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Phones: floating pill navigation; every screen: the round + button */}
+      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-4 pb-[max(env(safe-area-inset-bottom),14px)] md:hidden" aria-label="Primary">
         <div className="flex items-center justify-between gap-3">
-          <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-line bg-white/85 p-1.5 shadow-card backdrop-blur-xl">
+          <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-[#E8E8EC]/90 p-1.5 shadow-pop ring-1 ring-black/5 backdrop-blur-xl">
             {BOTTOM_NAV.map((it) => {
-              const on = isActive(path, it.href) || (it.href === '/me' && moreActive(path));
+              const on = isActive(path, it.href);
               return (
-                <Link key={it.href} href={it.href} aria-label={it.label} onClick={() => setQuick(false)}
-                  className={cx('flex h-[58px] w-[58px] items-center justify-center rounded-full transition', on ? 'bg-white text-ink shadow-[0_1px_4px_rgb(0_0_0/0.12)]' : 'text-faint')}>
-                  <it.icon className="h-7 w-7" strokeWidth={on ? 2.4 : 2} />
+                <Link key={it.href} href={it.href} aria-label={it.label} aria-current={on ? 'page' : undefined}
+                  className={cx('flex h-[56px] w-[56px] items-center justify-center rounded-full transition-all duration-200', on ? 'bg-white text-ink shadow-[0_2px_8px_rgb(0_0_0/0.14)]' : 'text-[#9a9aa0] hover:text-ink')}>
+                  <it.icon className="h-[26px] w-[26px]" strokeWidth={on ? 2.4 : 2} />
                 </Link>
               );
             })}
           </div>
-          <button onClick={() => setQuick((v) => !v)} aria-label={quick ? 'Close quick add' : 'Quick add'} aria-expanded={quick}
-            className="pointer-events-auto flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full bg-ink text-white shadow-pop transition active:scale-95">
-            <Plus className={cx('h-9 w-9 transition-transform', quick && 'rotate-45')} strokeWidth={2.25} />
-          </button>
+          <PlusButton open={quick} onClick={() => setQuick((v) => !v)} />
         </div>
       </nav>
+      <div className="fixed bottom-8 right-8 z-50 hidden md:block"><PlusButton open={quick} onClick={() => setQuick((v) => !v)} /></div>
+
+      {live && (
+        <>
+          <AddWorkoutModal open={sheet === 'workout'} onClose={() => setSheet(null)} kg={live.weightKg ?? 60} today={live.today} />
+          <WaterModal open={sheet === 'water'} onClose={() => setSheet(null)} unit={live.units.water} today={live.today} />
+          <ActivityModal open={sheet === 'activity'} onClose={() => setSheet(null)} today={live.today} />
+          <ProgressModal open={sheet === 'progress'} onClose={() => setSheet(null)} today={live.today} unit={live.units.weight} currentKg={live.weightKg} />
+        </>
+      )}
     </div>
+  );
+}
+
+function PlusButton({ open, onClick }: { open: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} aria-label={open ? 'Close quick add' : 'Quick add'} aria-expanded={open}
+      className="pointer-events-auto flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full bg-button text-white shadow-pop transition active:scale-95">
+      <Plus className={cx('h-8 w-8 transition-transform duration-200', open && 'rotate-45')} strokeWidth={2.4} />
+    </button>
   );
 }
 

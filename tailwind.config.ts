@@ -17,6 +17,8 @@ export default {
         protein: v('protein'),
         fiber: v('fiber'),
         ink: v('ink'),
+        button: v('button'),
+        gold: { DEFAULT: v('gold'), soft: v('gold-soft') },
         muted: v('muted'),
         faint: v('faint'),
         brand: { DEFAULT: v('brand'), soft: v('brand-soft'), ink: v('brand-ink') },
@@ -29,8 +31,8 @@ export default {
       fontFamily: { sans: ['var(--font-sans)', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
       borderRadius: { xl: '0.875rem', '2xl': '1.125rem', '3xl': '1.5rem' },
       boxShadow: {
-        card: '0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06)',
-        pop: '0 12px 32px -8px rgb(16 24 40 / 0.18)',
+        card: '0 1px 2px rgb(16 24 40 / 0.03), 0 4px 14px -6px rgb(16 24 40 / 0.06)',
+        pop: '0 16px 40px -10px rgb(16 24 40 / 0.28)',
       },
       keyframes: {
         'fade-up': { from: { opacity: '0', transform: 'translateY(6px)' }, to: { opacity: '1', transform: 'none' } },

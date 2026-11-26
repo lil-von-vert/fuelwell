@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useCallback, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { CircleCheck, Info, TriangleAlert, X } from 'lucide-react';
 
 type Toast = { id: number; kind: 'success' | 'error' | 'info'; text: string };
@@ -32,5 +32,5 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
 export function useToast() {
   const push = useContext(Ctx);
-  return { success: (t: string) => push('success', t), error: (t: string) => push('error', t), info: (t: string) => push('info', t) };
+  return useMemo(() => ({ success: (t: string) => push('success', t), error: (t: string) => push('error', t), info: (t: string) => push('info', t) }), [push]);
 }

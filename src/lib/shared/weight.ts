@@ -3,6 +3,16 @@
 
 export const LOSE_KG_PER_WEEK = 0.5;
 export const GAIN_KG_PER_WEEK = 0.25;
+
+export type Pace = 'slow' | 'optimal' | 'fast';
+/** Weekly rates per pace. "Fast" stays within commonly advised adult limits (≤ ~1% of body weight a week). */
+export const PACE_KG_PER_WEEK: Record<'lose' | 'gain', Record<Pace, number>> = {
+  lose: { slow: 0.25, optimal: 0.5, fast: 0.75 },
+  gain: { slow: 0.15, optimal: 0.25, fast: 0.4 },
+};
+export function weeklyRate(direction: string, pace: Pace = 'optimal') {
+  return direction === 'gain' ? PACE_KG_PER_WEEK.gain[pace] : PACE_KG_PER_WEEK.lose[pace];
+}
 const MAX_GAIN_BMI = 27.5; // allows for muscle gain in athletes
 
 export type GoalCheck = { ok: boolean; message: string; minKg: number | null; maxKg: number | null; weeks: number | null; healthy: [number, number] | null };
@@ -13,7 +23,9 @@ export function healthyRange(heightCm: number | null | undefined): [number, numb
   return [Math.ceil(18.5 * m2 * 10) / 10, Math.floor(24.9 * m2 * 10) / 10];
 }
 
-export function checkGoalWeight(o: { direction: string; currentKg: number | null | undefined; heightCm: number | null | undefined; goalKg: number | null | undefined }): GoalCheck {
+export function checkGoalWeight(o: { direction: string; currentKg: number | null | undefined; heightCm: number | null | undefined; goalKg: number | null | undefined; pace?: Pace }): GoalCheck {
+  const LOSE_KG_PER_WEEK = weeklyRate('lose', o.pace);
+  const GAIN_KG_PER_WEEK = weeklyRate('gain', o.pace);
   const healthy = healthyRange(o.heightCm);
   const m2 = o.heightCm ? (o.heightCm / 100) ** 2 : null;
   const base = { minKg: null as number | null, maxKg: null as number | null, weeks: null as number | null, healthy };

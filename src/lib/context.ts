@@ -69,6 +69,9 @@ export async function loadContext(userId: string) {
     goalWeightKg: isMinor ? null : (p?.goalWeightKg ?? null),
     screening: parseJson<Record<string, boolean>>(p?.screening, {}),
     householdSize: p?.householdSize ?? 1,
+    goalPace: (p?.goalPace ?? 'optimal') as 'slow' | 'optimal' | 'fast',
+    // Restrictive patterns are never applied to under-18s, even if stored.
+    dietStyle: (isMinor && (fp?.dietStyle === 'keto' || fp?.dietStyle === 'low_carb') ? 'balanced' : fp?.dietStyle ?? 'balanced') as 'balanced' | 'vegetarian' | 'vegan' | 'paleo' | 'keto' | 'high_protein' | 'low_carb',
     hydrationGoalOverride: p?.hydrationGoalMl ?? null,
     health: {
       conditions,

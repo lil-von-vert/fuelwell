@@ -1,7 +1,7 @@
 'use client';
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Dumbbell, Footprints, Moon, Pencil, Plus, RefreshCw, ShieldAlert, Trash2, HeartPulse, Activity as ActivityIcon } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Dumbbell, Footprints, Moon, Pencil, Plus, RefreshCw, ShieldAlert, Trash2, Trophy, HeartPulse, Activity as ActivityIcon } from 'lucide-react';
 import { api, changed, useApi } from '@/lib/client';
 import { Badge, Button, Card, Confirm, Empty, ErrorBox, Field, Input, Loading, Modal, Notice, NumberInput, PageHeader, Select, Stat, Tabs, Textarea, cx } from '@/components/ui';
 import { WORKOUT_TYPES } from '@/lib/shared/options';
@@ -201,6 +201,7 @@ function HistoryTab({ today, system }: { today: string; system: 'metric' | 'impe
         <Stat label="Avg effort" value={last30.filter((l) => l.effort).length ? (last30.reduce((s, l) => s + (l.effort ?? 0), 0) / last30.filter((l) => l.effort).length).toFixed(1) : '—'} />
         <Stat label="All-time logged" value={data.logs.length} />
       </div>
+      <PersonalRecords logs={data.logs} system={system} today={today} />
       <div className="space-y-2">
         {data.logs.map((l) => (
           <Card key={l.id} className="card-pad flex items-start gap-3">
@@ -219,6 +220,72 @@ function HistoryTab({ today, system }: { today: string; system: 'metric' | 'impe
       <Modal open={!!edit} onClose={() => setEdit(null)} title="Edit workout" size="lg">{edit && <LogForm today={today} system={system} initial={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(true); }} />}</Modal>
       <Confirm open={!!del} onClose={() => setDel(null)} danger confirmLabel="Delete" title="Delete this workout?" text="Your statistics will update." onConfirm={async () => { try { await api(`/api/workouts/${del!.id}`, { method: 'DELETE' }); setDel(null); reload(true); changed(); } catch (e) { toast.error((e as Error).message); } }} />
     </div>
+  );
+}
+
+/** Best lifts, reps, longest sessions and distances from the logged workouts (no guessing). */
+function PersonalRecords({ logs, system, today }: { logs: Log[]; system: 'metric' | 'imperial'; today: string }) {
+  const unit = system === 'imperial' ? 'lb' : 'kg';
+  const toUnit = (v: number, u: string | undefined) => {
+    const from = u ? (/^k/i.test(u) ? 'kg' : 'lb') : unit;
+    return from === unit ? v : from === 'kg' ? v * 2.20462 : v / 2.20462;
+  };
+  type Rec = { label: string; value: string; date: string; detail?: string; n: number };
+  const lifts = new Map<string, Rec>();
+  const reps = new Map<string, Rec>();
+  for (const l of logs) {
+    for (const e of l.exercises) {
+      const name = e.name.trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      const w = e.weight?.match(/(\d+(?:\.\d+)?)\s*(kgs?|lbs?|pounds?)?/i);
+      if (w && Number(w[1]) > 0) {
+        const v = Math.round(toUnit(Number(w[1]), w[2]) * 10) / 10;
+        const cur = lifts.get(key);
+        if (!cur || v > cur.n) lifts.set(key, { label: name, value: `${v} ${unit}`, date: l.date, detail: e.sets ? `${e.sets}×${e.reps ?? ''}` : e.reps ?? undefined, n: v });
+      } else if (e.reps && !/\d\s*(s|secs?|seconds?|mins?|minutes?)\b/i.test(e.reps)) {
+        const r = Math.max(...(e.reps.match(/\d+/g) ?? ['0']).map(Number));
+        const cur = reps.get(key);
+        if (r > 0 && (!cur || r > cur.n)) reps.set(key, { label: name, value: `${r} reps`, date: l.date, detail: e.sets ? `${e.sets} sets` : undefined, n: r });
+      }
+    }
+  }
+  const longest = new Map<string, Rec>();
+  const farthest = new Map<string, Rec>();
+  for (const l of logs) {
+    const cur = longest.get(l.type);
+    if (!cur || l.durationMin > cur.n) longest.set(l.type, { label: l.type, value: `${l.durationMin} min`, date: l.date, n: l.durationMin });
+    if (l.distanceKm) {
+      const f = farthest.get(l.type);
+      if (!f || l.distanceKm > f.n) farthest.set(l.type, { label: l.type, value: fmtDistance(l.distanceKm, system), date: l.date, n: l.distanceKm });
+    }
+  }
+  const groups: { title: string; recs: Rec[] }[] = [
+    { title: 'Heaviest lifts', recs: [...lifts.values()].sort((a, b) => b.n - a.n) },
+    { title: 'Most reps', recs: [...reps.values()].sort((a, b) => b.n - a.n) },
+    { title: 'Longest distance', recs: [...farthest.values()] },
+    { title: 'Longest session', recs: [...longest.values()].sort((a, b) => b.n - a.n) },
+  ].filter((g) => g.recs.length);
+  return (
+    <Card className="card-pad mb-4">
+      <h3 className="flex items-center gap-2 text-[17px] font-semibold"><Trophy className="h-5 w-5 text-gold" />Personal records</h3>
+      <p className="text-[13px] text-muted">From your workouts in the last 6 months. Add sets, reps and weight when you log to track lifts.</p>
+      <div className="mt-3 space-y-4">
+        {groups.map((g) => (
+          <div key={g.title}>
+            <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">{g.title}</p>
+            <ul className="mt-1 divide-y divide-line">
+              {g.recs.slice(0, 6).map((r) => (
+                <li key={r.label} className="flex items-center gap-3 py-2">
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{r.label}</span><span className="text-[12px] text-muted">{relativeDay(r.date, today)}{r.detail ? ` · ${r.detail}` : ''}</span></span>
+                  <span className="text-[15px] font-bold tabular-nums">{r.value}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }
 
