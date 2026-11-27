@@ -33,6 +33,8 @@ export async function loadContext(userId: string) {
     email: user.email,
     dateOfBirth: user.dateOfBirth,
     onboardingComplete: user.onboardingComplete,
+    /** The user explicitly allowed AI features (Apple 5.1.2(i): third-party AI needs explicit permission). */
+    aiConsent: Boolean(user.aiConsentAt),
     tz,
     today,
     nowHM: nowHM(tz),

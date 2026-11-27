@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { body, json, withCtx } from '@/lib/api';
-import { aiConfigured, aiErrorMessage, structured, systemPrompt } from '@/lib/ai';
+import { aiConfigured, aiErrorMessage, requireAiConsent, structured, systemPrompt } from '@/lib/ai';
 import { HttpError } from '@/lib/auth';
 import { ingredientConflict } from '@/lib/nutrition/planner';
 import { dayInfo } from '@/lib/nutrition/planner';
@@ -14,6 +14,7 @@ type AIMeal = {
 
 // POST /api/meals/ai { date, slot, request } — Claude creates new meal ideas that respect the profile.
 export const POST = withCtx(async (req, ctx) => {
+  requireAiConsent(ctx);
   if (!aiConfigured()) throw new HttpError(503, 'AI meal creation needs ANTHROPIC_API_KEY. The library-based “Replace meal” options still work without it.');
   const d = await body(req, z.object({ date: z.string(), slot: z.enum(['breakfast', 'lunch', 'dinner', 'snack']), request: z.string().max(300).optional(), avoidNames: z.array(z.string().max(100)).max(20).optional() }));
   const day = await dayInfo(ctx, d.date);

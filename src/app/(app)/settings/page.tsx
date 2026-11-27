@@ -4,13 +4,15 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Activity, ArrowLeft, Bell, BookOpen, CalendarClock, Download, Droplet, FileText, Globe, HeartPulse, Info, KeyRound, LayoutGrid, LogOut, MessageSquare,
-  Palette, Plug, Ruler, Salad, Shield, ShieldCheck, Star, Target, Trash2, User, UtensilsCrossed, Flame,
+  Palette, Plug, Ruler, Salad, Shield, ShieldCheck, Sparkles, Star, Target, Trash2, User, UtensilsCrossed, Flame,
 } from 'lucide-react';
-import { api, changed, useApi } from '@/lib/client';
+import { api, changed, go as navigate, IS_NATIVE, useApi } from '@/lib/client';
 import { Button, ErrorBox, Field, Input, Loading, Modal, Notice, NumberInput, PasswordInput, Switch, Textarea, cx } from '@/components/ui';
 import { SelectCard, SettingsGroup, SettingsRow, UnitSwitch } from '@/components/kit';
 import { AthleticSection, BasicSection, FoodSection, GoalsSection, HealthSection, MealsSection, ScheduleSection, validateSection, type DietStyle, type ProfileData } from '@/components/profile-sections';
 import { RemindersPanel } from '@/components/reminders-panel';
+import { AiConsentText } from '@/components/ai-consent';
+import { ExportDataLink } from '@/components/export-data';
 import { PasswordRules, passwordOk } from '@/components/password-rules';
 import { ageOn } from '@/lib/shared/dates';
 import { fmtWater, mlTo, toMl, WATER_UNIT_LABEL } from '@/lib/shared/units';
@@ -43,6 +45,8 @@ function SettingsInner() {
   const [data, setData] = useState<ProfileData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const prefs = useApi<Prefs>('/api/prefs');
+  // Only show "Connected apps" when there is something the user can actually connect.
+  const integrations = useApi<{ providers: unknown[] }>('/api/integrations');
   const [sheet, setSheet] = useState<Sheet>(null);
   const toast = useToast();
 
@@ -64,7 +68,7 @@ function SettingsInner() {
     try { const r = await api<Prefs>('/api/prefs', { method: 'PUT', body: p }); prefs.setData(r); changed(); } catch (e) { toast.error((e as Error).message); }
   }
   async function logout() {
-    try { await api('/api/auth/logout', { method: 'POST' }); } finally { window.location.href = '/login'; }
+    try { await api('/api/auth/logout', { method: 'POST' }); } finally { navigate('/login', { replace: true }); }
   }
 
   const b = data.basic;
@@ -112,16 +116,17 @@ function SettingsInner() {
       <SettingsGroup title="Activity">
         <SettingsRow icon={<Activity />} tone="bg-move-soft text-move" title="Activity & equipment" value={({ sedentary: 'Not active', light: 'Lightly active', moderate: 'Moderately active', active: 'Highly active', very_active: 'Very active' } as Record<string, string>)[data.athletic.activityLevel] ?? data.athletic.activityLevel} onClick={() => go('athletic')} />
         <SettingsRow icon={<CalendarClock />} tone="bg-score-soft text-score" title="Daily schedule" value={`Wake ${data.schedule.wakeTime}`} onClick={() => go('schedule')} />
-        <SettingsRow icon={<Plug />} tone="bg-subtle text-ink" title="Connected apps" href="/integrations" />
+        {/* Fitbit sign-in is a website flow; the phone apps will use Apple Health / Health Connect instead. */}
+        {!IS_NATIVE && !!integrations.data?.providers.length && <SettingsRow icon={<Plug />} tone="bg-subtle text-ink" title="Connected apps" href="/integrations" />}
       </SettingsGroup>
 
       <SettingsGroup title="Account">
         <SettingsRow icon={<KeyRound />} tone="bg-subtle text-ink" title="Username, email & password" value={`@${data.account.username}`} onClick={() => go('account')} />
         <SettingsRow icon={<ShieldCheck />} tone="bg-brand-soft text-brand-ink" title="Data & privacy" onClick={() => go('privacy')} />
-        <a href="/api/account/export" className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2.5 transition hover:bg-subtle/60">
+        <ExportDataLink className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2.5 transition hover:bg-subtle/60">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-water-soft text-water"><Download className="h-[18px] w-[18px]" /></span>
           <span className="flex-1 text-[16px] font-medium">Download my data</span><span className="text-[15px] text-muted">JSON</span>
-        </a>
+        </ExportDataLink>
       </SettingsGroup>
 
       <SettingsGroup title="Support">
@@ -322,12 +327,13 @@ function DeleteSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
   useEffect(() => { if (open) { setPw(''); setConfirm(''); } }, [open]);
   async function del() {
     setBusy(true);
-    try { await api('/api/account', { method: 'DELETE', body: { password: pw, confirm } }); window.location.href = '/?deleted=1'; } catch (e) { toast.error((e as Error).message); setBusy(false); }
+    try { await api('/api/account', { method: 'DELETE', body: { password: pw, confirm } }); navigate('/?deleted=1', { replace: true }); } catch (e) { toast.error((e as Error).message); setBusy(false); }
   }
   return (
     <Modal open={open} onClose={onClose} title="Delete your account permanently?" size="sm"
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="danger" loading={busy} disabled={!pw || confirm !== 'DELETE'} onClick={del}>Delete forever</Button></>}>
       <Notice tone="danger">Everything — profile, health answers, plans, logs, photos and conversations — is erased right away. This can’t be undone. You can download your data first under Account.</Notice>
+      <p className="mt-2 text-[13px] text-muted">Copies in our hosting provider’s automatic backups expire on their own within the provider’s normal backup period. Nothing else is kept.</p>
       <div className="mt-4 space-y-3">
         <Field label="Password"><PasswordInput value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></Field>
         <Field label='Type "DELETE" to confirm'><Input value={confirm} onChange={(e) => setConfirm(e.target.value)} /></Field>
@@ -382,6 +388,35 @@ function AccountSection({ profile, onChanged }: { profile: ProfileData; onChange
   );
 }
 
+/** Allow or withdraw AI features. Withdrawing stops every AI request on the server right away. */
+function AiPermissionSection() {
+  const toast = useToast();
+  const s = useApi<{ consent: boolean; aiConfigured: boolean }>('/api/ai-consent');
+  const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState(false);
+  async function set(consent: boolean) {
+    setBusy(true);
+    try {
+      const r = await api<{ consent: boolean }>('/api/ai-consent', { method: 'PUT', body: { consent } });
+      s.setData((d) => (d ? { ...d, consent: r.consent } : d));
+      toast.success(r.consent ? 'AI features allowed.' : 'AI features turned off. Nothing more is sent to the AI.');
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="rounded-[24px] bg-surface p-4 shadow-card sm:p-6">
+      <h2 className="flex items-center gap-2 text-[17px] font-semibold"><Sparkles className="h-4 w-4" />AI features</h2>
+      <div className="mt-3"><Switch label={<span className="text-[16px]">Allow AI features (Anthropic)</span>} checked={s.data?.consent ?? false} disabled={!s.data || busy} onChange={set} /></div>
+      <p className="mt-2 text-[13px] text-muted">When this is off, nothing is sent to the AI. Scanning, describing a meal, meal ideas and the assistant will ask first; plans and reports use FuelWell’s built-in rules instead.</p>
+      <button type="button" className="mt-2 text-[14px] font-semibold text-brand-ink" aria-expanded={info} onClick={() => setInfo((v) => !v)}>{info ? 'Hide details' : 'What gets sent?'}</button>
+      {info && <div className="mt-3"><AiConsentText /></div>}
+    </section>
+  );
+}
+
 function PrivacySection() {
   const [open, setOpen] = useState(false);
   return (
@@ -390,16 +425,17 @@ function PrivacySection() {
         <h2 className="text-[17px] font-semibold">How your health data is handled</h2>
         <ul className="mt-3 space-y-2 text-[14px] text-muted">
           <li>• Only you can see your information. It’s used only to personalise your plan.</li>
-          <li>• AI features send the minimum needed (your photo or question plus a summary of your preferences and restrictions) to Anthropic’s API. It isn’t used to train models.</li>
+          <li>• AI features only send anything after you allow them (see below), and then only your photo or question plus a short profile summary, to Anthropic’s API. It isn’t used to train models.</li>
           <li>• Fitness app tokens are encrypted and can be disconnected any time.</li>
           <li>• No ads, and your data is never sold.</li>
         </ul>
         <Link href="/privacy" className="mt-3 inline-block text-[14px] font-semibold text-brand-ink">Read the full privacy policy →</Link>
       </section>
+      <AiPermissionSection />
       <section className="rounded-[24px] bg-surface p-4 shadow-card sm:p-6">
         <h2 className="flex items-center gap-2 text-[17px] font-semibold"><Download className="h-4 w-4" />Download your data</h2>
         <p className="mt-1 text-[14px] text-muted">Everything — profile, health answers, meal plans, journal, workouts, water, habits and conversations — as a JSON file.</p>
-        <a href="/api/account/export" className="btn btn-secondary btn-sm mt-3"><Download className="h-4 w-4" />Download my data</a>
+        <ExportDataLink className="btn btn-secondary btn-sm mt-3"><Download className="h-4 w-4" />Download my data</ExportDataLink>
       </section>
       <section className="rounded-[24px] bg-surface p-4 shadow-card sm:p-6">
         <h2 className="flex items-center gap-2 text-[17px] font-semibold text-danger"><Trash2 className="h-4 w-4" />Delete account</h2>

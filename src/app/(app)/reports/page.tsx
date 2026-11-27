@@ -150,7 +150,7 @@ function ReportsInner() {
               </Card>
             </div>
             {d.isMinor && <p className="text-xs text-muted">Your review focuses on habits, nutrition quality and activity — never weight.</p>}
-            <p className="text-xs text-muted">Generated {new Date(r.generatedAt).toLocaleString()}. {r.final ? 'This week is complete.' : 'This review updates until the week ends.'} {!data.aiConfigured && 'AI recommendations need ANTHROPIC_API_KEY — this summary uses FuelWell’s rule-based insights.'}</p>
+            <p className="text-xs text-muted">Generated {new Date(r.generatedAt).toLocaleString()}. {r.final ? 'This week is complete.' : 'This review updates until the week ends.'} {!data.aiConfigured && 'This summary uses FuelWell’s built-in insights.'}</p>
             <div className="flex gap-2">{r.weekStart > addDays(data.thisWeek, -70) && <Button size="sm" variant="ghost" onClick={() => generate(r.weekStart)} loading={busy}><RefreshCw className="h-4 w-4" />Regenerate</Button>}</div>
           </div>
         );

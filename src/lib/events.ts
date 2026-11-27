@@ -37,7 +37,7 @@ export function ruleGuidance(ctx: UserCtx, ev: Pick<SpecialEvent, 'type' | 'atRe
 }
 
 export async function aiGuidance(ctx: UserCtx, ev: SpecialEvent): Promise<EventGuidance> {
-  if (!aiConfigured()) return ruleGuidance(ctx, ev);
+  if (!aiConfigured() || !ctx.aiConsent) return ruleGuidance(ctx, ev);
   const r = await structured<{ tips: string[]; plate: string[]; restrictionNotes: string[] }>({
     system: systemPrompt(ctx, 'You help users enjoy social events and holidays while keeping balanced, sustainable eating habits.'),
     content: `Event: ${ev.name} (${labelOf(EVENT_TYPES, ev.type)}) on ${ev.date}${ev.location ? ` at ${ev.location}` : ''}. Restaurant: ${ev.atRestaurant ? 'yes' : 'no'}. Expected food: ${ev.expectedFoods || 'unknown'}. Event-specific restrictions: ${ev.restrictions || 'none'}.

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type Anthropic from '@anthropic-ai/sdk';
 import { body, json, withCtx } from '@/lib/api';
-import { aiConfigured, aiErrorMessage, structured, systemPrompt } from '@/lib/ai';
+import { aiConfigured, aiErrorMessage, requireAiConsent, structured, systemPrompt } from '@/lib/ai';
 import { HttpError, rateLimit } from '@/lib/auth';
 import { ingredientConflict } from '@/lib/nutrition/planner';
 import { groupsOf, lacksNutrition } from '@/lib/shared/foods';
@@ -27,6 +27,7 @@ const FEEDBACK_RULE = 'balance_feedback: one or two encouraging sentences about 
 
 // POST /api/scan — Claude estimates the foods in a photo, or in a typed description. Returns ESTIMATES the user can edit before saving.
 export const POST = withCtx(async (req, ctx) => {
+  requireAiConsent(ctx);
   if (!aiConfigured()) throw new HttpError(503, 'The AI food scanner needs an Anthropic API key (ANTHROPIC_API_KEY). You can still log this meal manually in the journal.');
   rateLimit(`scan:${ctx.userId}`, 20, 10 * 60_000);
   const d = await body(req, schema);

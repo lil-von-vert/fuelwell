@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { db } from '@/lib/db';
 import { body, json, withCtx } from '@/lib/api';
-import { aiConfigured, aiErrorMessage, streamChat, systemPrompt } from '@/lib/ai';
+import { aiConfigured, aiErrorMessage, requireAiConsent, streamChat, systemPrompt } from '@/lib/ai';
 import { HttpError, rateLimit } from '@/lib/auth';
 import { dayView } from '@/lib/meals-view';
 import { computeTargets } from '@/lib/nutrition/targets';
@@ -15,6 +15,7 @@ export const GET = withCtx(async (_req, ctx) => {
 
 // POST { conversationId?, message } — streams the assistant's reply as plain text.
 export const POST = withCtx(async (req, ctx) => {
+  requireAiConsent(ctx);
   if (!aiConfigured()) throw new HttpError(503, 'The AI assistant needs ANTHROPIC_API_KEY to be set on the server (see README).');
   rateLimit(`chat:${ctx.userId}`, 30, 10 * 60_000);
   const d = await body(req, z.object({ conversationId: z.string().optional(), message: z.string().trim().min(1).max(4000) }));

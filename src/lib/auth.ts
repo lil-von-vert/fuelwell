@@ -71,7 +71,8 @@ export const getCurrentUser = cache(async () => {
 });
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string) {
+  /** `code` is a stable machine-readable reason the client can act on (e.g. 'ai_consent_required'). */
+  constructor(public status: number, message: string, public code?: string) {
     super(message);
   }
 }

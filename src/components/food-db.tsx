@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Barcode, Camera, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
-import { api, changed, useApi } from '@/lib/client';
+import { api, changed, useApi, IS_NATIVE } from '@/lib/client';
 import { Badge, Button, Confirm, Empty, EstimateTag, Field, Input, Loading, Modal, Notice, NumberInput, Select, Spinner } from './ui';
 import { useToast } from './toast';
 
@@ -23,7 +23,7 @@ function BarcodeScanner({ onCode, onClose }: { onCode: (c: string) => void; onCl
     let stop = false;
     (async () => {
       const BD = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => BarcodeDetectorT }).BarcodeDetector;
-      if (!BD) { setErr('Barcode scanning isn’t supported in this browser (it works in Chrome on Android and some desktop browsers). Type the barcode number instead.'); return; }
+      if (!BD) { setErr(IS_NATIVE ? 'Camera barcode scanning isn’t available on this phone yet. Type the barcode number instead.' : 'Barcode scanning isn’t supported in this browser (it works in Chrome on Android and some desktop browsers). Type the barcode number instead.'); return; }
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
         if (!video.current) return;

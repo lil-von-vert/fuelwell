@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/client';
+import { api, go, IS_NATIVE } from '@/lib/client';
 import { Button, ErrorBox, Field, Input, PasswordInput } from '@/components/ui';
 import { PasswordRules, passwordOk } from '@/components/password-rules';
 import { ageOn } from '@/lib/shared/dates';
@@ -43,7 +43,7 @@ export default function SignupPage() {
     try {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       await api('/api/auth/signup', { body: { ...f, timezone, remember, acceptTerms: agree, healthConsent, guardianConsent: teen ? guardian : undefined } });
-      window.location.href = '/onboarding';
+      go('/onboarding', { replace: true });
     } catch (err) {
       setError((err as Error).message);
       setLoading(false);
@@ -82,7 +82,7 @@ export default function SignupPage() {
           <legend className="px-1 text-[13px] font-medium">Your consent (required)</legend>
           <label className="flex items-start gap-2.5 text-sm">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} required className="mt-0.5 h-4 w-4 shrink-0 accent-[rgb(var(--brand))]" />
-            <span>I agree to the <Link href="/terms" target="_blank" className="font-medium underline">Terms of Service</Link> and have read the <Link href="/privacy" target="_blank" className="font-medium underline">Privacy Policy</Link>.</span>
+            <span>I agree to the <Link href="/terms" target={IS_NATIVE ? undefined : '_blank'} className="font-medium underline">Terms of Service</Link> and have read the <Link href="/privacy" target={IS_NATIVE ? undefined : '_blank'} className="font-medium underline">Privacy Policy</Link>.</span>
           </label>
           <label className="flex items-start gap-2.5 text-sm">
             <input type="checkbox" checked={healthConsent} onChange={(e) => setHealthConsent(e.target.checked)} required className="mt-0.5 h-4 w-4 shrink-0 accent-[rgb(var(--brand))]" />

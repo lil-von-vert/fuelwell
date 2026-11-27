@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { ToastProvider } from '@/components/toast';
 import { ServiceWorkerRegister } from '@/components/sw-register';
+import { NativeBridge } from '@/components/native-bridge';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="skip-link">Skip to content</a>
         <ToastProvider>{children}</ToastProvider>
         <ServiceWorkerRegister />
+        <NativeBridge />
       </body>
     </html>
   );

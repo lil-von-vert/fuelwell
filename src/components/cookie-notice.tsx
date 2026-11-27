@@ -1,13 +1,15 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { IS_NATIVE } from '@/lib/client';
 
 const COOKIE = 'fw_cookie_notice';
 
 /** One-time notice: FuelWell only uses essential cookies (no tracking), so this informs rather than asks. */
 export function CookieNotice() {
   const [show, setShow] = useState(false);
-  useEffect(() => { setShow(!document.cookie.split('; ').some((c) => c.startsWith(`${COOKIE}=`))); }, []);
+  // The phone app keeps its sign-in in the device's own storage; the website banner doesn't apply.
+  useEffect(() => { if (IS_NATIVE) return; setShow(!document.cookie.split('; ').some((c) => c.startsWith(`${COOKIE}=`))); }, []);
   if (!show) return null;
   function ok() {
     document.cookie = `${COOKIE}=1; Max-Age=${365 * 86400}; Path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;

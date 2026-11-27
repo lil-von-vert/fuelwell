@@ -11,7 +11,8 @@ export default function Privacy() {
         <p><b>Account:</b> name, username, email, date of birth and your password (stored only as a secure bcrypt hash).</p>
         <p><b>Questionnaire:</b> your answers about activity, goals, food preferences, schedule and, if you choose, height, weight, goal weight and health information (allergies, intolerances, conditions, medications, injuries). Optional questions are marked as optional.</p>
         <p><b>What you log:</b> meals, food photos you scan (we keep only a small thumbnail), water, workouts, steps, habits, weight, events, grocery lists, AI assistant conversations, reports you send us and support messages.</p>
-        <p><b>Consent records:</b> the date you agreed to the Terms and gave consent for health information to be used.</p>
+        <p><b>Consent records:</b> the date you agreed to the Terms, gave consent for health information to be used, and (if you did) allowed AI features.</p>
+        <p><b>Age signal from the app store (phone apps only):</b> where a law requires it (for example the Texas, Utah and Louisiana app store laws), the FuelWell phone app asks Apple’s App Store or Samsung’s Galaxy Store for your age range and parental-consent status. We store only that range and the date, and use it only to apply the right age protections.</p>
         <p>We do <b>not</b> collect your location, contacts, advertising IDs or payment details.</p>
       </S>
       <S title="Why we use it">
@@ -22,6 +23,14 @@ export default function Privacy() {
         </ul>
         <p>Health information is a special type of personal data. We use it <b>only with your explicit consent</b>, given when you sign up, and only to personalise FuelWell. You can withdraw consent by deleting your account.</p>
       </S>
+      <S title="Phone permissions">
+        <p>FuelWell asks for a device permission only when you use the feature that needs it, and works without it:</p>
+        <ul>
+          <li><b>Camera</b> — to photograph a meal or scan a barcode. Without it you can pick a photo, type the barcode or search for the food.</li>
+          <li><b>Notifications</b> — for the meal, water and workout reminders you turn on. Without it, reminders still appear inside FuelWell.</li>
+        </ul>
+        <p>A photo you take or pick is used only for that scan (we keep a small thumbnail with the meal you save). FuelWell does not access your location, contacts or microphone.</p>
+      </S>
       <S title="Analytics, ads and tracking">
         <p>FuelWell has <b>no advertising, no third-party analytics and no tracking cookies</b>. We don’t sell or rent your data, and we don’t use it for advertising. There are no third-party embeds (videos, social widgets or ad scripts) in the app.</p>
       </S>
@@ -30,7 +39,7 @@ export default function Privacy() {
         <ul>
           <li><b>Vercel</b> — hosts the website and app.</li>
           <li><b>Neon</b> — stores the database.</li>
-          <li><b>Anthropic (Claude API)</b> — when you use the food scanner, assistant or AI plans, the photo or message and a short summary of your preferences and restrictions are sent to produce an answer. Anthropic does not use API data to train its models.</li>
+          <li><b>Anthropic (Claude API)</b> — <b>only if you allow AI features</b>. When you then use the food scanner, describe a meal, ask for meal ideas, chat with the assistant or get AI-written plan tips, we send the photo or text you submit plus a short profile summary (first name, age, goals, foods you like and avoid, allergies and diet, schedule, activity and any health details you added) to produce an answer. Anthropic does not use API data to train its models. If you don’t allow AI features, nothing is sent and FuelWell uses its built-in rules instead. You can turn AI features on or off anytime in Settings → Data &amp; privacy.</li>
           <li><b>Open Food Facts</b> — only the barcode number is sent when you look up a product.</li>
           <li><b>Fitbit</b> — only if you connect it. Access tokens are stored encrypted, and you can disconnect anytime.</li>
           <li><b>Email provider</b> — to send password-reset codes to your email address.</li>
@@ -44,6 +53,7 @@ export default function Privacy() {
         <ul>
           <li><b>Access and export:</b> download everything as a file in Settings → Data &amp; privacy.</li>
           <li><b>Correct:</b> edit your answers anytime in Settings.</li>
+          <li><b>AI features:</b> allow or withdraw anytime in Settings → Data &amp; privacy. Withdrawing stops all AI requests straight away.</li>
           <li><b>Delete:</b> delete your account in Settings → Data &amp; privacy.</li>
           <li><b>Other rights:</b> depending on where you live (for example under the GDPR/UK GDPR or US state privacy laws such as the CCPA), you may also object to or restrict processing, and complain to your local data-protection authority. We don’t sell or “share” personal information for targeted advertising.</li>
         </ul>

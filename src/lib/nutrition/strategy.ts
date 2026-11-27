@@ -104,7 +104,7 @@ export async function generateNutritionPlan(ctx: UserCtx, useAI = true) {
   const targets = computeTargets(ctx);
   let strategy = ruleStrategy(ctx, targets);
   let aiGenerated = false;
-  if (useAI && aiConfigured()) {
+  if (useAI && aiConfigured() && ctx.aiConsent) {
     try {
       const ai = await structured<{ summary: string; sections: { title: string; points: string[] }[] }>({
         system: systemPrompt(ctx, 'You are FuelWell’s nutrition planning assistant. Write a personalised nutrition strategy for the user.'),

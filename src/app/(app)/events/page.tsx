@@ -54,7 +54,7 @@ export default function EventsPage() {
           </div>
         </div>
       )}
-      {e.date >= data!.today && <div className="mt-4 flex flex-wrap gap-2"><Button size="sm" variant="soft" loading={busy === e.id} disabled={!me.data?.aiConfigured} title={me.data?.aiConfigured ? '' : 'Requires ANTHROPIC_API_KEY'} onClick={() => ai(e.id)}><Sparkles className="h-3.5 w-3.5" />{me.data?.aiConfigured ? 'Get AI tips for this event' : 'AI tips need setup'}</Button></div>}
+      {e.date >= data!.today && <div className="mt-4 flex flex-wrap gap-2"><Button size="sm" variant="soft" loading={busy === e.id} disabled={!me.data?.aiConfigured} title={me.data?.aiConfigured ? '' : 'AI tips aren’t available right now'} onClick={() => ai(e.id)}><Sparkles className="h-3.5 w-3.5" />{me.data?.aiConfigured ? 'Get AI tips for this event' : 'AI tips unavailable'}</Button></div>}
     </Card>
   );
   return (

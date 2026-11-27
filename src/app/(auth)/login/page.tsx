@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { api } from '@/lib/client';
+import { api, go } from '@/lib/client';
 import { Button, ErrorBox, Field, Input, PasswordInput } from '@/components/ui';
 
 export default function LoginPage() {
@@ -18,7 +18,7 @@ export default function LoginPage() {
     try {
       const r = await api<{ next: string }>('/api/auth/login', { body: { identifier, password, remember } });
       const next = new URLSearchParams(window.location.search).get('next');
-      window.location.href = r.next === '/onboarding' ? '/onboarding' : next && next.startsWith('/') && !next.startsWith('//') ? next : r.next;
+      go(r.next === '/onboarding' ? '/onboarding' : next && next.startsWith('/') && !next.startsWith('//') ? next : r.next, { replace: true });
     } catch (err) {
       setError((err as Error).message);
       setLoading(false);

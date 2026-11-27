@@ -6,9 +6,10 @@ import { Activity, Bell, Camera, Droplet, Dumbbell, LineChart, LogOut, MessageSq
 import { Logo, LogoMark } from './logo';
 import { BOTTOM_NAV, SIDEBAR } from './nav';
 import { cx } from './ui';
-import { api, changed } from '@/lib/client';
+import { api, changed, go } from '@/lib/client';
 import { useToast } from './toast';
 import { ActivityModal, AddWorkoutModal, ProgressModal, WaterModal } from './quick-actions';
+import { AiConsentHost } from './ai-consent';
 import type { WaterUnit } from '@/lib/shared/units';
 
 type Me = { firstName: string; lastName: string; username: string; unread: number; browserNotifications: boolean };
@@ -42,7 +43,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       for (const n of r.fired) {
         if (r.browser && 'Notification' in window && Notification.permission === 'granted') {
           const note = new Notification(n.title, { body: n.body, icon: '/icon.svg', tag: n.title });
-          note.onclick = () => { window.focus(); if (n.link) window.location.href = n.link; };
+          note.onclick = () => { window.focus(); if (n.link) go(n.link); };
         } else toast.info(`${n.title} — ${n.body}`);
       }
     } catch { /* offline or signed out */ }
@@ -70,7 +71,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
 
   async function logout() {
     await api('/api/auth/logout', { method: 'POST' });
-    window.location.href = '/login';
+    go('/login', { replace: true });
   }
 
   const ai = live?.aiConfigured ?? false;
@@ -88,7 +89,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
   return (
     <div className="min-h-dvh md:flex">
       {/* Sidebar: icon rail on tablets, full sidebar on desktop */}
-      <aside className="sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-surface md:flex md:w-[76px] lg:w-64">
+      <aside className="sticky top-0 hidden h-dvh shrink-0 flex-col pt-[env(safe-area-inset-top)] border-r border-line bg-surface md:flex md:w-[76px] lg:w-64">
         <div className="flex h-16 items-center px-4 lg:px-5">
           <Link href="/dashboard" className="hidden lg:block"><Logo /></Link>
           <Link href="/dashboard" className="mx-auto lg:hidden"><LogoMark className="h-9 w-9" /></Link>
@@ -118,7 +119,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
 
       <div className="min-w-0 flex-1">
         {/* Top bar (pages with their own header hide it on phones) */}
-        <header className={cx('sticky top-0 z-30 h-14 items-center justify-between border-b border-line bg-bg/85 px-4 backdrop-blur md:flex md:h-16 md:px-6', immersive ? 'hidden' : 'flex')}>
+        <header className={cx('sticky top-0 z-30 h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-line bg-bg/85 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:flex md:h-[calc(4rem+env(safe-area-inset-top))] md:px-6', immersive ? 'hidden' : 'flex')}>
           <Link href="/dashboard" className="md:hidden"><Logo /></Link>
           <div className="hidden text-sm text-muted md:block">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
           <Link href="/notifications" className="relative btn btn-ghost btn-icon" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}>
@@ -177,6 +178,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
           <ProgressModal open={sheet === 'progress'} onClose={() => setSheet(null)} today={live.today} unit={live.units.weight} currentKg={live.weightKg} />
         </>
       )}
+      <AiConsentHost />
     </div>
   );
 }

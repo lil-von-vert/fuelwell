@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Copy, Plus, RefreshCw, ShoppingBasket, Sparkles, CalendarDays, Heart, Target, Trash2 } from 'lucide-react';
-import { api, changed, useApi } from '@/lib/client';
+import { api, changed, go, useApi } from '@/lib/client';
 import { Badge, Button, Card, Confirm, Empty, ErrorBox, Loading, Notice, PageHeader, SectionTitle, Tabs, cx } from '@/components/ui';
 import { MealCard, MealTile, type PlanItem, type Meal } from '@/components/meal-card';
 import { AddMealModal, CopyModal, EditMealModal, ReplaceModal } from '@/components/meal-modals';
@@ -121,7 +121,7 @@ function WeekView({ date, today, isMinor, onPick }: { date: string; today: strin
     setBusy('g');
     try {
       const r = await api<{ id: string }>('/api/grocery', { body: { weekDate: ws } });
-      window.location.href = `/grocery?list=${r.id}`;
+      go(`/grocery?list=${r.id}`);
     } catch (e) { toast.error((e as Error).message); setBusy(null); }
   }
   async function regenerate() {

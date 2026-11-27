@@ -37,7 +37,7 @@ export function withCtx(fn: (req: Request, ctx: UserCtx, params: Record<string, 
 }
 
 export function errorResponse(e: unknown) {
-  if (e instanceof HttpError) return json({ error: e.message }, e.status);
+  if (e instanceof HttpError) return json({ error: e.message, ...(e.code ? { code: e.code } : {}) }, e.status);
   if (e instanceof ZodError) {
     const first = e.issues[0];
     return json({ error: first ? `${first.path.join('.') || 'input'}: ${first.message}` : 'Invalid input', issues: e.issues }, 400);

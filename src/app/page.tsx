@@ -6,6 +6,7 @@ import { Logo } from '@/components/logo';
 import { LegalLinks } from '@/components/legal';
 import { CookieNotice } from '@/components/cookie-notice';
 import { LEGAL } from '@/lib/legal';
+import { NativeStart } from '@/components/native-gates';
 
 const FEATURES = [
   { icon: CalendarDays, title: 'A meal plan that fits your life', text: 'Built from your schedule, training days, allergies, budget and the foods you actually like — with a reason for every meal.' },
@@ -17,11 +18,16 @@ const FEATURES = [
 ];
 
 export default async function Landing() {
+  if (process.env.NEXT_PUBLIC_NATIVE === '1') return <NativeStart><LandingContent /></NativeStart>;
   const user = await getCurrentUser();
   if (user) redirect(user.onboardingComplete ? '/dashboard' : '/onboarding');
+  return <LandingContent />;
+}
+
+function LandingContent() {
   return (
     <div className="min-h-dvh">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6">
         <Logo />
         <nav className="flex items-center gap-2">
           <Link href="/login" className="btn btn-ghost">Sign in</Link>

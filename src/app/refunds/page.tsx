@@ -8,7 +8,7 @@ export default function Refunds() {
       <S title="If paid features are added later">
         <ul>
           <li>The price and what you get will be shown clearly before you pay, and nothing will be charged without your confirmation.</li>
-          <li>Purchases made through the Apple App Store or Google Play will follow Apple’s or Google’s refund process.</li>
+          <li>Purchases made through the Apple App Store, Google Play or Samsung Galaxy Store will follow Apple’s, Google’s or Samsung’s refund process.</li>
           <li>You will keep any refund and cancellation rights given by the consumer laws where you live.</li>
           <li>We will update this page and tell you in the app before any paid feature starts.</li>
         </ul>

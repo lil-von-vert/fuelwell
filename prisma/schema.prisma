@@ -27,6 +27,9 @@ model User {
   termsAcceptedAt    DateTime? // agreed to Terms & Privacy Policy at signup
   healthConsentAt    DateTime? // explicit consent to process the health details they choose to share
   guardianConsentAt  DateTime? // 13–17: confirmed a parent/guardian agreed
+  aiConsentAt        DateTime? // explicit permission to send AI requests (photo/text + profile summary) to the AI provider; null = no AI calls
+  storeAgeCategory   String? // age category reported by the app store's age signal (state app-store laws): under13 | 13-15 | 16-17 | 18+
+  storeAgeCheckedAt  DateTime?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 

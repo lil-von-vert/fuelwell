@@ -165,17 +165,19 @@ export function NumberInput({ value, onChange, className, ...p }: Omit<React.Inp
   );
 }
 
-export function Switch({ checked, onChange, label, description, disabled }: { checked: boolean; onChange: (v: boolean) => void; label?: React.ReactNode; description?: React.ReactNode; disabled?: boolean }) {
+export function Switch({ checked, onChange, label, description, disabled, ariaLabel }: { checked: boolean; onChange: (v: boolean) => void; label?: React.ReactNode; description?: React.ReactNode; disabled?: boolean; ariaLabel?: string }) {
   const id = useId();
+  // Explicit names so VoiceOver/TalkBack always read what the switch controls.
+  const labelId = `${id}-label`, descId = `${id}-desc`;
   return (
     <label htmlFor={id} className={cx('flex cursor-pointer items-start justify-between gap-4 py-1', disabled && 'cursor-not-allowed opacity-60')}>
       {(label || description) && (
         <span className="min-w-0">
-          {label && <span className="block text-sm font-medium">{label}</span>}
-          {description && <span className="mt-0.5 block text-xs text-muted">{description}</span>}
+          {label && <span id={labelId} className="block text-sm font-medium">{label}</span>}
+          {description && <span id={descId} className="mt-0.5 block text-xs text-muted">{description}</span>}
         </span>
       )}
-      <button id={id} type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}
+      <button id={id} type="button" role="switch" aria-checked={checked} disabled={disabled} aria-label={ariaLabel} aria-labelledby={!ariaLabel && label ? labelId : undefined} aria-describedby={description ? descId : undefined} onClick={() => onChange(!checked)}
         className={cx('relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors', checked ? 'bg-brand' : 'bg-line')}>
         <span className={cx('inline-block h-5 w-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-[22px]' : 'translate-x-0.5')} />
       </button>
@@ -250,7 +252,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
           <div className="min-w-0 text-base font-semibold">{title}</div>
           <button onClick={onClose} className="btn btn-ghost btn-icon -mr-2" aria-label="Close"><X className="h-5 w-5" /></button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className={cx('flex-1 overflow-y-auto px-5 py-4', !footer && 'pb-[max(1rem,env(safe-area-inset-bottom))]')}>{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3 safe-bottom">{footer}</div>}
       </div>
     </div>,

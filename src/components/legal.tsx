@@ -15,7 +15,7 @@ export function LegalLinks({ className }: { className?: string }) {
 export function LegalShell({ title, intro, children }: { title: string; intro?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-5 sm:px-6">
+      <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6">
         <Link href="/" aria-label="FuelWell home"><Logo /></Link>
         <Link href="/login" className="text-sm font-medium text-muted hover:text-ink">Sign in</Link>
       </header>

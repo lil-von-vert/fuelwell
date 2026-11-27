@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { body, json, withCtx } from '@/lib/api';
 import { HttpError } from '@/lib/auth';
 import { aiGuidance, ruleGuidance } from '@/lib/events';
-import { aiErrorMessage } from '@/lib/ai';
+import { aiConfigured, aiErrorMessage, requireAiConsent } from '@/lib/ai';
 import { generateDay } from '@/lib/nutrition/planner';
 import { syncWeekList } from '@/lib/grocery';
 
@@ -42,6 +42,8 @@ export const DELETE = withCtx(async (_req, ctx, { id }) => {
 // POST — ask Claude for personalised event tips
 export const POST = withCtx(async (_req, ctx, { id }) => {
   const e = await own(ctx.userId, id);
+  // The user asked for AI tips: ask for AI permission first (rule-based tips are used when AI is off).
+  if (aiConfigured()) requireAiConsent(ctx);
   try {
     const g = await aiGuidance(ctx, e);
     await db.specialEvent.update({ where: { id }, data: { guidance: JSON.stringify(g) } });

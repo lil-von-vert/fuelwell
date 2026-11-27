@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { ChevronRight, LifeBuoy, LogOut, Trash2 } from 'lucide-react';
 import { LegalLinks } from '@/components/legal';
-import { api, useApi } from '@/lib/client';
+import { api, go, useApi } from '@/lib/client';
 import { Card, Loading } from '@/components/ui';
 import { BOTTOM_NAV, NAV_GROUPS } from '@/components/nav';
 
@@ -34,7 +34,7 @@ export default function MePage() {
         <Link href="/settings?section=privacy" className="flex items-center gap-3 px-4 py-3.5 hover:bg-subtle"><Trash2 className="h-5 w-5 text-muted" aria-hidden /><span className="flex-1 text-[15px] font-medium">Export or delete my data</span><ChevronRight className="h-4 w-4 text-faint" aria-hidden /></Link>
       </Card>
       <LegalLinks className="text-sm text-muted" />
-      <button className="btn btn-secondary w-full" onClick={async () => { await api('/api/auth/logout', { method: 'POST' }); window.location.href = '/login'; }}><LogOut className="h-4 w-4" />Sign out</button>
+      <button className="btn btn-secondary w-full" onClick={async () => { await api('/api/auth/logout', { method: 'POST' }); go('/login', { replace: true }); }}><LogOut className="h-4 w-4" />Sign out</button>
     </div>
   );
 }

@@ -118,7 +118,7 @@ export function ReplaceModal({ item, date, isMinor, aiConfigured, onClose, onDon
             </div>
             {aiMeals.length > 0 && <div className="mt-4 grid gap-3 lg:grid-cols-3">{aiMeals.map((m, i) => <Card key={i} m={m} i={i} ai />)}</div>}
           </>
-        ) : <p className="mt-1 text-sm text-muted">Not available: the server has no ANTHROPIC_API_KEY configured. Library alternatives above still work.</p>}
+        ) : <p className="mt-1 text-sm text-muted">AI suggestions aren’t available right now. The alternatives above still work.</p>}
       </div>
     </Modal>
   );

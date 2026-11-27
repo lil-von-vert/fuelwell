@@ -155,3 +155,79 @@ export async function upcomingToday(ctx: UserCtx) {
     .slice(0, 4)
     .map((r) => ({ key: r.key, label: r.label, time: r.time, category: r.category }));
 }
+
+type Planned = { date: string; time: string; title: string; body: string; link?: string };
+
+/**
+ * Reminders for the next `days` days, for the phone app to schedule as local notifications.
+ * Same rules as fireDue (chosen days, water interval until an hour before bed, quiet hours,
+ * daily cap); the text doesn't depend on what gets logged later, because it is decided now.
+ */
+export async function plannedReminders(ctx: UserCtx, days = 7): Promise<Planned[]> {
+  const reminders = await db.reminder.findMany({ where: { userId: ctx.userId, enabled: true } });
+  const last = addDays(ctx.today, days - 1);
+  const [plans, events, activeChallenges] = await Promise.all([
+    db.mealPlan.findMany({ where: { userId: ctx.userId, date: { gte: ctx.today, lte: last } }, include: { items: true } }),
+    db.specialEvent.findMany({ where: { userId: ctx.userId, date: { gt: ctx.today, lte: addDays(last, 1) } } }),
+    db.userChallenge.count({ where: { userId: ctx.userId, status: 'active' } }),
+  ]);
+  const nowMin = hmToMin(ctx.nowHM) ?? 0;
+  const out: Planned[] = [];
+  for (let i = 0; i < days; i++) {
+    const date = addDays(ctx.today, i);
+    const wd = weekdayOf(date);
+    const plan = plans.find((p) => p.date === date);
+    const day: (Planned & { water: boolean })[] = [];
+    for (const r of reminders) {
+      if (!parseJson<number[]>(r.days, ALL).includes(wd)) continue;
+      const base = hmToMin(r.time);
+      if (base === null) continue;
+      let slots = [base];
+      if (r.key === 'water') {
+        const end = (hmToMin(ctx.schedule.sleepTime) ?? 1380) - 60;
+        const step = Math.max(60, ctx.settings.hydrationIntervalMin);
+        slots = [];
+        for (let t = base; t <= end; t += step) slots.push(t);
+      }
+      let msg: Omit<Planned, 'date' | 'time'> | null = null;
+      switch (r.key) {
+        case 'breakfast': case 'lunch': case 'dinner': case 'snack': {
+          const it = plan?.items.find((x) => x.slot === r.key);
+          const name = it ? parseJson<{ name: string }>(it.meal, { name: '' }).name : '';
+          msg = { title: r.label, body: name ? `On your plan: ${name}. Tap to view or log it.` : 'Time to eat — log your meal when you’re done.', link: '/meals' };
+          break;
+        }
+        case 'water': msg = { title: 'Time for some water', body: 'A glass now keeps you on track.', link: '/hydration' }; break;
+        case 'workout': {
+          const t = trainingFor(ctx, wd);
+          if (t.training) msg = { title: 'Workout coming up', body: `${t.label ?? 'Your session'}${t.time ? ` at ${fmtTime(t.time)}` : ''}. Have a snack and some water ready.`, link: '/activity' };
+          break;
+        }
+        case 'recovery': msg = { title: 'Rest day', body: 'Recovery is part of training — try an easy walk or a few minutes of stretching.', link: '/activity' }; break;
+        case 'bedtime': msg = { title: 'Wind down', body: `Bedtime is ${fmtTime(ctx.schedule.sleepTime)}. Dim the screens and get ready for good sleep.` }; break;
+        case 'grocery': msg = { title: 'Grocery day', body: 'Your list is built from this week’s meal plan.', link: '/grocery' }; break;
+        case 'weekly_report': msg = { title: 'Your Weekly Review is ready', body: 'See what went well this week and ideas for next week.', link: '/reports' }; break;
+        case 'event': {
+          const ev = events.find((e) => e.date === addDays(date, 1));
+          if (ev) msg = { title: `Tomorrow: ${ev.name}`, body: 'Your event tips are ready — enjoy it, no need to change your other meals.', link: '/events' };
+          break;
+        }
+        case 'challenge':
+          if (activeChallenges) msg = { title: 'Challenge check-in', body: `You have ${activeChallenges} active challenge${activeChallenges > 1 ? 's' : ''}. Take a look at your progress.`, link: '/challenges' };
+          break;
+        default: msg = { title: r.label, body: '' };
+      }
+      if (!msg) continue;
+      for (const t of slots) {
+        if (i === 0 && t <= nowMin) continue;
+        if (inQuiet(t, ctx.settings.quietStart, ctx.settings.quietEnd)) continue;
+        day.push({ date, time: minToHm(t), ...msg, water: r.key === 'water' });
+      }
+    }
+    // Daily limit: keep meals, workouts, bedtime and the rest first; water check-ins fill what's left.
+    const kept = [...day.filter((d) => !d.water), ...day.filter((d) => d.water)].slice(0, ctx.settings.maxPerDay);
+    kept.sort((a, b) => a.time.localeCompare(b.time));
+    out.push(...kept.map(({ water: _w, ...p }) => p));
+  }
+  return out;
+}

@@ -7,6 +7,17 @@ import { labelOf, ALLERGENS, INTOLERANCES, RESTRICTIONS, CONDITIONS, GOALS } fro
 
 export const AI_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
 
+/** Error code the client uses to show the AI permission sheet and retry. */
+export const AI_CONSENT_CODE = 'ai_consent_required';
+
+/**
+ * Nothing is sent to the AI provider until the user has explicitly allowed it (Apple 5.1.2(i)).
+ * Enforced here on the server, not only by hiding buttons.
+ */
+export function requireAiConsent(ctx: Pick<UserCtx, 'aiConsent'>) {
+  if (!ctx.aiConsent) throw new HttpError(403, 'Please allow AI features first. You can change this anytime in Settings → Data & privacy.', AI_CONSENT_CODE);
+}
+
 export function aiConfigured() {
   return Boolean(process.env.ANTHROPIC_API_KEY);
 }
@@ -66,6 +77,8 @@ export function profileSummary(ctx: UserCtx) {
 }
 
 export function systemPrompt(ctx: UserCtx, role: string) {
+  // Every AI request builds its prompt here, so this is the last line of defence for consent.
+  requireAiConsent(ctx);
   return `${role}\n\n${SAFETY}\n\nAbout the user:\n${profileSummary(ctx)}`;
 }
 

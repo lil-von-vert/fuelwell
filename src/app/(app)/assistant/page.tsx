@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Bot, MessageSquarePlus, Send, Trash2, TriangleAlert, User, History } from 'lucide-react';
-import { api, useApi } from '@/lib/client';
+import { AI_CONSENT_CODE, api, apiUrl, askAiConsent, useApi } from '@/lib/client';
 import { Button, Card, Loading, Notice, PageHeader, cx } from '@/components/ui';
 import { useToast } from '@/components/toast';
 import { ReportButton } from '@/components/report-button';
@@ -64,7 +64,13 @@ export default function AssistantPage() {
     setMsgs((m) => [...m, { role: 'user', content }, { role: 'assistant', content: '' }]);
     setStreaming(true);
     try {
-      const res = await fetch('/api/assistant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId: convId ?? undefined, message: content }) });
+      const post = () => fetch(apiUrl('/api/assistant'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId: convId ?? undefined, message: content }) });
+      let res = await post();
+      // AI features need explicit permission: ask, then send again if the user allows it.
+      if (res.status === 403) {
+        const j = await res.clone().json().catch(() => null);
+        if (j?.code === AI_CONSENT_CODE && (await askAiConsent())) res = await post();
+      }
       if (!res.ok || !res.body) {
         const err = await res.json().catch(() => ({ error: 'The assistant is unavailable right now.' }));
         throw new Error(err.error);
@@ -108,7 +114,7 @@ export default function AssistantPage() {
   return (
     <div>
       <PageHeader title="AI Nutrition Assistant" subtitle="Knows your preferences, allergies and schedule. Not a substitute for a doctor or registered dietitian." actions={<Button size="sm" variant="secondary" className="lg:hidden" onClick={() => setShowHistory(!showHistory)}><History className="h-4 w-4" />History</Button>} />
-      {!convs.data.aiConfigured && <Notice tone="warn" icon={<TriangleAlert className="h-4 w-4 text-warn" />} className="mb-4"><b>The assistant isn’t configured.</b> Add <code>ANTHROPIC_API_KEY</code> to the server’s <code>.env</code> file to enable it (see README). No placeholder answers are shown.</Notice>}
+      {!convs.data.aiConfigured && <Notice tone="warn" icon={<TriangleAlert className="h-4 w-4 text-warn" />} className="mb-4"><b>The assistant isn’t available right now.</b> Please try again later. Everything else in FuelWell still works.</Notice>}
       <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
         <Card className={cx('card-pad h-fit', showHistory ? 'block' : 'hidden lg:block')}>{history}</Card>
         <Card className="flex h-[calc(100dvh-260px)] min-h-[420px] flex-col">
@@ -131,7 +137,7 @@ export default function AssistantPage() {
             <div ref={bottom} />
           </div>
           <form className="flex gap-2 border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); send(); }}>
-            <textarea rows={1} className="input min-h-[44px] flex-1 resize-none py-2.5" placeholder={convs.data.aiConfigured ? 'Ask about meals, recipes, groceries, training fuel…' : 'AI assistant not configured'} value={input} disabled={!convs.data.aiConfigured}
+            <textarea rows={1} className="input min-h-[44px] flex-1 resize-none py-2.5" placeholder={convs.data.aiConfigured ? 'Ask about meals, recipes, groceries, training fuel…' : 'The assistant isn’t available right now'} value={input} disabled={!convs.data.aiConfigured}
               onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
             <Button variant="primary" type="submit" loading={streaming} disabled={!input.trim() || !convs.data.aiConfigured} aria-label="Send"><Send className="h-4 w-4" /></Button>
           </form>

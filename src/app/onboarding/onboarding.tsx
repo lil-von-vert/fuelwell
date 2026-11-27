@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, Droplet, Footprints, LoaderCircle, ShieldCheck, Target, UtensilsCrossed } from 'lucide-react';
-import { api } from '@/lib/client';
+import { api, go } from '@/lib/client';
 import { ErrorBox, cx } from '@/components/ui';
 import { BrandSymbol, FoodAvatar, PillButton, Progress, QuestionBubble, SelectCard, UnitSwitch, WheelPicker } from '@/components/kit';
 import type { DietStyle, ProfileData } from '@/components/profile-sections';
@@ -600,7 +600,7 @@ function PlanScreen({ p, onBack }: { p: Preview; onBack: () => void }) {
       </main>
       <footer className="pointer-events-none fixed inset-x-0 bottom-0 bg-gradient-to-t from-bg via-bg to-bg/0 pt-8">
         <div className="pointer-events-auto mx-auto w-full max-w-xl px-5 pb-[max(env(safe-area-inset-bottom),20px)]">
-          <PillButton loading={going} onClick={() => { setGoing(true); window.location.href = '/dashboard?welcome=1'; }}>Commit to my goal</PillButton>
+          <PillButton loading={going} onClick={() => { setGoing(true); go('/dashboard?welcome=1', { replace: true }); }}>Commit to my goal</PillButton>
         </div>
       </footer>
     </div>

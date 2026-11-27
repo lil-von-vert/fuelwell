@@ -6,7 +6,7 @@ import { CookieNotice } from '@/components/cookie-notice';
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6">
         <Link href="/" aria-label="FuelWell home"><Logo /></Link>
         <Link href="/support" className="text-sm text-muted hover:text-ink">Help</Link>
       </header>

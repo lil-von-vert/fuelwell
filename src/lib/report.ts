@@ -129,7 +129,7 @@ export async function getReport(ctx: UserCtx, weekStart: string, opts: { force?:
   const data = await computeWeek(ctx, weekStart);
   let ai = ruleBasedAI(data);
   let aiGenerated = false;
-  if (opts.useAI !== false && aiConfigured()) {
+  if (opts.useAI !== false && aiConfigured() && ctx.aiConsent) {
     try {
       ai = await aiRecommendations(ctx, data);
       aiGenerated = true;

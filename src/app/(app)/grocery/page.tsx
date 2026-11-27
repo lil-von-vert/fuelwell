@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Check, Copy, Home, Plus, RefreshCw, ShoppingBasket, Star, Trash2, TriangleAlert, Users, ChevronLeft } from 'lucide-react';
-import { api, useApi } from '@/lib/client';
+import { api, go, useApi } from '@/lib/client';
 import { Badge, Bar, Button, Card, Confirm, Empty, ErrorBox, Input, Loading, Notice, NumberInput, PageHeader, Select, Switch, cx } from '@/components/ui';
 import { fmtDate, weekStartOf, addDays } from '@/lib/shared/dates';
 import { useToast } from '@/components/toast';
@@ -108,7 +108,7 @@ function ListView({ id, onBack }: { id: string; onBack: () => void }) {
   async function duplicate() {
     const r = await api<{ id: string }>(`/api/grocery/${id}`, { body: { name: 'copy', duplicate: true } });
     toast.success('Saved a copy to your favourite lists');
-    window.location.href = `/grocery?list=${r.id}`;
+    go(`/grocery?list=${r.id}`);
   }
   const remaining = data.items.filter((i) => !i.checked && !i.haveAtHome).length;
   return (

@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { BellRing, RotateCcw } from 'lucide-react';
-import { api, useApi } from '@/lib/client';
+import { api, IS_NATIVE, useApi } from '@/lib/client';
+import { notificationPermission, requestNotificationPermission, syncNativeReminders } from '@/lib/native';
 import { Badge, Button, Card, Chips, Input, Loading, Notice, SectionTitle, Select, Switch } from './ui';
 import { DAY_SHORT } from '@/lib/shared/dates';
 import { useToast } from './toast';
@@ -14,15 +15,28 @@ export function RemindersPanel() {
   const { data, reload } = useApi<{ reminders: Reminder[]; settings: Settings; tz: string }>('/api/reminders');
   const toast = useToast();
   const [perm, setPerm] = useState<string>('default');
-  useEffect(() => { if (typeof Notification !== 'undefined') setPerm(Notification.permission); else setPerm('unsupported'); }, []);
+  useEffect(() => {
+    if (IS_NATIVE) { notificationPermission().then(setPerm).catch(() => setPerm('unsupported')); return; }
+    if (typeof Notification !== 'undefined') setPerm(Notification.permission); else setPerm('unsupported');
+  }, []);
   if (!data) return <Loading />;
   async function putR(id: string, p: Partial<Reminder> & { resetToSchedule?: boolean }) {
-    try { await api('/api/reminders', { method: 'PUT', body: { reminder: { id, ...p } } }); reload(true); } catch (e) { toast.error((e as Error).message); }
+    try { await api('/api/reminders', { method: 'PUT', body: { reminder: { id, ...p } } }); reload(true); syncNativeReminders(); } catch (e) { toast.error((e as Error).message); }
   }
   async function putS(p: Record<string, unknown>) {
-    try { await api('/api/reminders', { method: 'PUT', body: { settings: p } }); reload(true); } catch (e) { toast.error((e as Error).message); }
+    try { await api('/api/reminders', { method: 'PUT', body: { settings: p } }); reload(true); syncNativeReminders(); } catch (e) { toast.error((e as Error).message); }
   }
   async function enableBrowser(on: boolean) {
+    if (IS_NATIVE) {
+      // The system prompt appears only here, when the user turns phone reminders on.
+      if (on && perm !== 'granted') {
+        const p = await requestNotificationPermission().catch(() => 'denied');
+        setPerm(p);
+        if (p !== 'granted') { toast.error('Notifications are off for FuelWell. You can turn them on in your phone’s Settings.'); return; }
+      }
+      await putS({ browserNotifications: on });
+      return;
+    }
     if (on && typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
       const p = await Notification.requestPermission();
       setPerm(p);
@@ -37,7 +51,9 @@ export function RemindersPanel() {
         <SectionTitle>Delivery</SectionTitle>
         <div className="divide-y divide-line">
           <div className="py-2"><Switch label="In-app notifications" description="Shown in the notification center and as pop-ups while FuelWell is open." checked={s.inApp} onChange={(b) => putS({ inAppNotifications: b })} /></div>
-          <div className="py-2"><Switch label="Browser / device notifications" description={perm === 'unsupported' ? 'Not supported in this browser.' : perm === 'denied' ? 'Blocked in browser settings — allow notifications for this site to enable.' : 'System notifications while FuelWell is open in a tab (requires permission).'} checked={s.browser && perm === 'granted'} disabled={perm === 'unsupported' || perm === 'denied'} onChange={enableBrowser} /></div>
+          <div className="py-2">{IS_NATIVE
+            ? <Switch label="Phone notifications" description={perm === 'denied' ? 'Notifications are off for FuelWell in your phone’s Settings. Turn them on there, then come back.' : perm === 'unsupported' ? 'Not available on this device.' : 'Reminders show on your phone at the times below, even when FuelWell is closed.'} checked={s.browser && perm === 'granted'} disabled={perm === 'unsupported' || perm === 'denied'} onChange={enableBrowser} />
+            : <Switch label="Browser / device notifications" description={perm === 'unsupported' ? 'Not supported in this browser.' : perm === 'denied' ? 'Blocked in browser settings — allow notifications for this site to enable.' : 'System notifications while FuelWell is open in a tab (requires permission).'} checked={s.browser && perm === 'granted'} disabled={perm === 'unsupported' || perm === 'denied'} onChange={enableBrowser} />}</div>
           <div className="grid gap-3 py-3 sm:grid-cols-3">
             <label className="text-sm"><span className="mb-1 block font-medium">Quiet hours start</span><Input type="time" value={s.quietStart} onChange={(e) => putS({ quietStart: e.target.value })} /></label>
             <label className="text-sm"><span className="mb-1 block font-medium">Quiet hours end</span><Input type="time" value={s.quietEnd} onChange={(e) => putS({ quietEnd: e.target.value })} /></label>
@@ -58,8 +74,8 @@ export function RemindersPanel() {
                   {r.key === 'water' && <p className="text-xs text-muted">Starts at this time, repeats on your chosen frequency until an hour before bed.</p>}
                   {r.key === 'event' && <p className="text-xs text-muted">The evening before each special event.</p>}
                 </div>
-                {r.key !== 'event' && <Input type="time" className="h-9 w-[120px]" value={r.time} onChange={(e) => putR(r.id, { time: e.target.value })} />}
-                <div className="w-12"><Switch checked={r.enabled} onChange={(b) => putR(r.id, { enabled: b })} /></div>
+                {r.key !== 'event' && <Input type="time" aria-label={`${r.label} time`} className="h-9 w-[120px]" value={r.time} onChange={(e) => putR(r.id, { time: e.target.value })} />}
+                <div className="w-12"><Switch ariaLabel={`${r.label} reminder`} checked={r.enabled} onChange={(b) => putR(r.id, { enabled: b })} /></div>
               </div>
               {r.enabled && r.key !== 'event' && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">

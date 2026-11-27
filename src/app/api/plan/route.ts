@@ -1,6 +1,6 @@
 import { json, withCtx } from '@/lib/api';
 import { generateNutritionPlan, latestNutritionPlan } from '@/lib/nutrition/strategy';
-import { aiConfigured } from '@/lib/ai';
+import { aiConfigured, requireAiConsent } from '@/lib/ai';
 import { weightScreening } from '@/lib/nutrition/targets';
 
 export const GET = withCtx(async (_req, ctx) => {
@@ -14,6 +14,7 @@ export const GET = withCtx(async (_req, ctx) => {
 
 // POST — regenerate the personalised strategy (uses Claude when configured)
 export const POST = withCtx(async (_req, ctx) => {
+  if (aiConfigured()) requireAiConsent(ctx);
   await generateNutritionPlan(ctx, true);
   return json({ plan: await latestNutritionPlan(ctx) });
 });
