@@ -30,7 +30,7 @@ FuelWell now has real iOS and Android app projects with every screen built in, p
 
 ## Not verified
 
-- Native compile for Android and iOS (no Android SDK or Mac on this laptop). `.github/workflows/android.yml` and `ios.yml` will do this once the code is pushed.
+- iOS compile (no Mac here): run `.github/workflows/ios.yml` by hand on GitHub. Android compiles: debug APK built on GitHub 2026-11-27, not yet installed on a phone.
 - Sign-in through native networking (CapacitorHttp + CapacitorCookies) against the live API: needs a device.
 - Reminder timing, notification taps, share sheet, camera prompts: need a device.
 

@@ -20,6 +20,7 @@ Only tests that actually ran are listed as PASSED or FAILED. Everything that nee
 | 2026-11-27 | App bundle in a browser | Static server: welcome screen (no cookie banner), in-app navigation to sign-in, signed-in area shows "Can't reach FuelWell" when the API is blocked (browser CORS; the app uses native networking) | PASSED |
 | 2026-11-27 | Website still builds | `next build`: 92 pages, middleware and the new `/api/reminders/native` route included | PASSED |
 | 2026-11-27 | Phone reminder schedule | API with the local test account: switch off → no items; on → 56 items over 7 days, real meal names, none in quiet hours. First run dropped dinner when water filled the daily limit of 8; fixed (meals first), re-run keeps dinner | PASSED (after fix) |
+| 2026-11-27 | Android compile | GitHub Actions run 45971726227: app screens built, Gradle `assembleDebug` succeeded, debug APK uploaded. The first run failed (`./gradlew` not executable when committed from Windows); fixed in 0cf5de8 | PASSED (after fix) |
 | 2026-11-27 | Native projects generated | `cap add android`, `cap add ios` (Capacitor 8.6.2, 6 plugins each) | PASSED (generation only; not compiled) |
 
 ## Not run yet (needs hardware or accounts)
