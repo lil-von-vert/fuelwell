@@ -1,0 +1,27 @@
+# Checks that the iOS app compiles (simulator build, no signing). Run it by hand:
+# Actions → "iOS app (compile check)" → Run workflow. macOS minutes count 10× on private repos.
+# Store uploads need Xcode 26+ and Apple signing, done from a Mac or a signed CI setup later.
+name: iOS app (compile check)
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build app screens and copy them into the iOS project
+        run: node scripts/build-native.mjs
+        env:
+          NEXT_PUBLIC_LEGAL_NAME: ${{ vars.NEXT_PUBLIC_LEGAL_NAME }}
+          NEXT_PUBLIC_CONTACT_EMAIL: ${{ vars.NEXT_PUBLIC_CONTACT_EMAIL }}
+          NEXT_PUBLIC_LEGAL_COUNTRY: ${{ vars.NEXT_PUBLIC_LEGAL_COUNTRY }}
+      - run: xcodebuild -version
+      - name: Compile for the simulator
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

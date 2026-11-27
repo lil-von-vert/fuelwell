@@ -1,0 +1,66 @@
+# Builds the Android app on GitHub (no Android tools needed on the laptop).
+# - Every run: a debug APK for testing on a phone (Actions → this run → Artifacts).
+# - Manual run with "release" ticked: a signed release APK for Galaxy Store, if the signing
+#   secrets exist. Create the upload key once and keep a backup: losing it blocks updates.
+#   Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#   Variables: NEXT_PUBLIC_LEGAL_NAME, NEXT_PUBLIC_CONTACT_EMAIL, NEXT_PUBLIC_LEGAL_COUNTRY
+name: Android app
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Build a signed release APK for Galaxy Store
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ['src/**', 'public/**', 'android/**', 'capacitor.config.ts', 'scripts/build-native.mjs', 'package-lock.json', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NEXT_PUBLIC_LEGAL_NAME: ${{ vars.NEXT_PUBLIC_LEGAL_NAME }}
+      NEXT_PUBLIC_CONTACT_EMAIL: ${{ vars.NEXT_PUBLIC_CONTACT_EMAIL }}
+      NEXT_PUBLIC_LEGAL_COUNTRY: ${{ vars.NEXT_PUBLIC_LEGAL_COUNTRY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Build app screens and copy them into the Android project
+        run: node scripts/build-native.mjs ${{ inputs.release && '--release' || '' }}
+      - name: Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fuelwell-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+      - name: Signed release APK
+        if: ${{ inputs.release }}
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KS_B64" || { echo "Signing secrets are missing"; exit 1; }
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          npx cap build android --androidreleasetype APK --signing-type apksigner \
+            --keystorepath "$RUNNER_TEMP/upload.jks" --keystorepass "$KS_PASS" \
+            --keystorealias "$KEY_ALIAS" --keystorealiaspass "$KEY_PASS"
+          rm -f "$RUNNER_TEMP/upload.jks"
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.release }}
+        with:
+          name: fuelwell-release-apk
+          path: android/app/build/outputs/apk/release/*.apk
