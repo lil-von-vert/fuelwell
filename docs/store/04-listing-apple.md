@@ -13,7 +13,7 @@ Status: DRAFT. Fields marked **[confirm]** need the account owner's decision or 
 | Secondary category | Food & Drink | |
 | Price | Free, no in-app purchases | Matches the Refund Policy page. |
 | Devices | iPhone only for version 1.0 **[confirm]** | Avoids iPad screenshots; the app still runs on iPad in iPhone mode (2.4.1). |
-| Privacy Policy URL | https://fuelwell-lilac.vercel.app/privacy (or the custom domain once bought) | Must be live with the 2026-11-27 changes (deploy needed). |
+| Privacy Policy URL | https://fuelwell-lilac.vercel.app/privacy (or the custom domain once bought) | Live with the 2026-11-27 changes (deployed 2026-11-27). |
 | Support URL | https://fuelwell-lilac.vercel.app/support | |
 | Copyright | 2026 [legal operator name] **[confirm]** | Must match the seller and the Terms (H5). |
 

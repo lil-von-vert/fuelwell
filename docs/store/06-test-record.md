@@ -21,6 +21,7 @@ Only tests that actually ran are listed as PASSED or FAILED. Everything that nee
 | 2026-11-27 | Website still builds | `next build`: 92 pages, middleware and the new `/api/reminders/native` route included | PASSED |
 | 2026-11-27 | Phone reminder schedule | API with the local test account: switch off → no items; on → 56 items over 7 days, real meal names, none in quiet hours. First run dropped dinner when water filled the daily limit of 8; fixed (meals first), re-run keeps dinner | PASSED (after fix) |
 | 2026-11-27 | Android compile | GitHub Actions run 45971726227: app screens built, Gradle `assembleDebug` succeeded, debug APK uploaded. The first run failed (`./gradlew` not executable when committed from Windows); fixed in 0cf5de8 | PASSED (after fix) |
+| 2026-11-27 | Website deploy | Vercel deployment `dpl_9c9uLJ15yJX64i3ZGhA1kJvUyhLx` from a clean copy of 43129ac. Build log: database in sync (3 new empty columns), build passed. Live: `/`, `/login`, `/privacy`, `/terms`, `/sw.js`, `/offline.html`, `/manifest.webmanifest` return 200; `/api/me`, `/api/reminders/native`, `/api/ai-consent` return 401 when signed out (a made-up route returns 404); the privacy page names Anthropic; no runtime errors in the first hour | PASSED (signed-in flows on the live site not run) |
 | 2026-11-27 | Native projects generated | `cap add android`, `cap add ios` (Capacitor 8.6.2, 6 plugins each) | PASSED (generation only; not compiled) |
 
 ## Not run yet (needs hardware or accounts)

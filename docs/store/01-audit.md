@@ -27,7 +27,7 @@ Audit date: 2026-11-27. Rules were checked against official Apple and Samsung pa
 - Food logging, Home totals, onboarding (adult and age-15 paths), Settings, Challenges and Statistics: tested locally on 2026-11-26.
 - Estimates are labelled as estimates, the assistant says it is not a substitute for a doctor, and Settings → "How numbers work" says values are for general wellness, not medical advice.
 - Privacy policy, terms, cookies, refunds, accessibility and support pages exist and are reachable without signing in.
-- PNG and maskable icons, manifest and offline page (commit f5ba519) are not deployed yet.
+- PNG and maskable icons, manifest and offline page (commit f5ba519) were deployed on 2026-11-27.
 
 ## 3. Findings
 
@@ -77,7 +77,7 @@ Audit date: 2026-11-27. Rules were checked against official Apple and Samsung pa
 - L3: The iPad layout is not tuned. Plan to ship as an iPhone app, which still runs on iPad.
 - L4: Apple Health and Health Connect sync would add native value (future version).
 
-### Fixed so far (code changed, not deployed yet)
+### Fixed so far (website part deployed 2026-11-27; app changes still need device tests)
 
 | Finding | What changed | Evidence |
 |---|---|---|

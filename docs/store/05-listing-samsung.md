@@ -62,5 +62,5 @@ Health numbers are labelled as estimates; the app says it is not medical advice.
 | Name and icon match the listing | NOT STARTED |
 | Description and screenshots accurate | NOT STARTED |
 | Test account provided | NEEDS INFORMATION |
-| Privacy policy in the app and in Seller Portal | IN PROGRESS (deploy the updated policy) |
+| Privacy policy in the app and in Seller Portal | IN PROGRESS (updated policy live since 2026-11-27; add the URL in Seller Portal) |
 | `debuggable=false` | NOT STARTED (check the release build's manifest) |
