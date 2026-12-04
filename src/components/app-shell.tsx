@@ -8,7 +8,8 @@ import { BOTTOM_NAV, SIDEBAR } from './nav';
 import { cx } from './ui';
 import { api, changed, go } from '@/lib/client';
 import { useToast } from './toast';
-import { ActivityModal, AddWorkoutModal, ProgressModal, WaterModal } from './quick-actions';
+import { ActivityModal, ProgressModal, WaterModal } from './quick-actions';
+import { AddWorkoutModal } from './workout-picker';
 import { AiConsentHost } from './ai-consent';
 import type { WaterUnit } from '@/lib/shared/units';
 

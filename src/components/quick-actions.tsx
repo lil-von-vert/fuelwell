@@ -1,53 +1,12 @@
 'use client';
-// Quick logging sheets shared by Home and the + panel: workout, water, daily activity and progress.
+// Quick logging sheets shared by Home and the + panel: water, daily activity and progress.
+// (The workout picker lives in workout-picker.tsx.)
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api, changed } from '@/lib/client';
-import { Button, Field, Modal, NumberInput, cx } from './ui';
+import { Button, Field, Modal, NumberInput } from './ui';
 import { useToast } from './toast';
-import { QUICK_WORKOUTS, workoutKcal } from '@/lib/shared/burn';
 import { fmtWater, lbToKg, kgToLb, ML_PER, mlTo, toMl, WATER_UNIT_LABEL, type WaterUnit } from '@/lib/shared/units';
-
-const chip = (on: boolean) => cx('rounded-full px-3.5 py-2 text-[15px] font-medium ring-1 transition', on ? 'bg-brand-soft text-brand-ink ring-brand' : 'bg-surface ring-line hover:bg-subtle');
-
-export function AddWorkoutModal({ open, onClose, kg, today, initialType, initialMin }: { open: boolean; onClose: () => void; kg: number; today: string; initialType?: string; initialMin?: number }) {
-  const toast = useToast();
-  const [type, setType] = useState<string>(QUICK_WORKOUTS[0].value);
-  const [min, setMin] = useState<number | null>(30);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) { setType(initialType ?? QUICK_WORKOUTS[0].value); setMin(initialMin ?? 30); } }, [open, initialType, initialMin]);
-  const est = min && min > 0 ? workoutKcal(type, min, kg) : 0;
-  async function save() {
-    if (!min || min < 1 || min > 900) return toast.error('Add how many minutes (1–900).');
-    setBusy(true);
-    try {
-      const r = await api<{ notice: string | null }>('/api/workouts', { body: { date: today, type, durationMin: Math.round(min) } });
-      toast.success(`Workout added · about ${est.toLocaleString()} kcal`);
-      if (r.notice) toast.info(r.notice);
-      changed();
-      onClose();
-    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
-  }
-  return (
-    <Modal open={open} onClose={onClose} title="Log workout" size="sm"
-      footer={<Button variant="primary" size="lg" className="w-full" loading={busy} onClick={save}>Add workout</Button>}>
-      <p className="text-[15px] font-semibold">What did you do?</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {QUICK_WORKOUTS.map((w) => <button key={w.value} type="button" onClick={() => setType(w.value)} aria-pressed={type === w.value} className={chip(type === w.value)}>{w.label}</button>)}
-      </div>
-      <p className="mt-5 text-[15px] font-semibold">How long?</p>
-      <div className="mt-2 grid grid-cols-5 gap-2">
-        {[10, 30, 45, 60, 90].map((n) => <button key={n} type="button" onClick={() => setMin(n)} aria-pressed={min === n} className={cx('h-11', chip(min === n))}>{n}</button>)}
-      </div>
-      <div className="relative mt-2">
-        <NumberInput aria-label="Minutes" value={min} onChange={setMin} min={1} max={900} className="h-12 pr-14 text-lg font-semibold" />
-        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted">min</span>
-      </div>
-      <p className="mt-5 rounded-2xl bg-subtle px-4 py-3 text-center text-[15px]">Calories burned: <b className="text-[20px] tabular">≈ {est.toLocaleString()}</b> kcal</p>
-      <Link href="/activity?log=1" onClick={onClose} className="mt-3 block text-center text-[14px] font-semibold text-brand-ink">Log sets, reps and weights instead</Link>
-    </Modal>
-  );
-}
 
 /** Water serving sizes in the user's unit. */
 export function servings(unit: WaterUnit) {

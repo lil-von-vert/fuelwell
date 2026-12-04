@@ -3,12 +3,14 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import {
   Apple, Bell, BookOpen, Camera, ChartColumn, ChefHat, CalendarDays, Check, ChevronRight, Compass, Droplet, Droplets, Dumbbell, Flame, Footprints, Leaf,
-  Medal, Minus, Moon, PartyPopper, Pencil, Plus, Settings, Star, Timer, Trophy, UtensilsCrossed, Wheat, X,
+  Medal, Minus, Moon, PartyPopper, Pencil, Plus, Settings, Star, Trophy, UtensilsCrossed, Wheat, X,
 } from 'lucide-react';
 import { api, changed, useApi } from '@/lib/client';
 import { Button, Confirm, ErrorBox, Modal, NumberInput, Ring, Skeleton, cx } from '@/components/ui';
 import { FoodAvatar, Progress } from '@/components/kit';
-import { AddWorkoutModal, ActivityModal, ProgressModal, servings, waterValue } from '@/components/quick-actions';
+import { ActivityModal, ProgressModal, servings, waterValue } from '@/components/quick-actions';
+import { AddWorkoutModal } from '@/components/workout-picker';
+import { workoutIcon, workoutTone } from '@/lib/shared/workouts';
 import { fmtWater, kgToLb, ML_PER, toMl, WATER_UNIT_LABEL, type WaterUnit } from '@/lib/shared/units';
 import { DAY_SHORT, fmtTime } from '@/lib/shared/dates';
 import { QUICK_WORKOUTS } from '@/lib/shared/burn';
@@ -48,6 +50,7 @@ const MACRO_COLS = [
 ] as const;
 const KIND_TYPE: Record<string, string> = { strength: 'Strength training', cardio: 'Running', conditioning: 'HIIT / conditioning', sport: 'Team sport', mobility: 'Mobility / stretching', rest: 'Walking' };
 const fmtDur = (min: number) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, '0')}m`;
+const fmtMin = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h ${min % 60}m` : `${min}m`);
 const scoreColor = (s: number) => (s >= 70 ? 'rgb(var(--good))' : s >= 40 ? 'rgb(var(--warn))' : 'rgb(var(--danger))');
 
 /* ───────────── building blocks ───────────── */
@@ -268,33 +271,50 @@ function ActivityCard({ d }: { d: Dash }) {
     try { await api(`/api/workouts/${del.id}`, { method: 'DELETE' }); setDel(null); toast.success('Workout removed'); changed(); } catch (e) { toast.error((e as Error).message); }
   }
   const nameOf = (w: Workout) => w.title || QUICK_WORKOUTS.find((q) => q.value === w.type)?.label || w.type;
-  const stats = [
-    { label: 'Steps', value: a.steps != null ? a.steps.toLocaleString() : '—', icon: Footprints, tone: 'bg-move-soft text-move' },
-    { label: 'Active min', value: String(d.activeMinutes), icon: Timer, tone: 'bg-brand-soft text-brand-ink' },
-    { label: 'Burned', value: `${a.burned.toLocaleString()}`, unit: 'kcal', icon: Flame, tone: 'bg-danger-soft text-danger' },
-  ];
+  const show = d.prefs.showCalories;
+  const workoutMin = a.workouts.reduce((s, w) => s + w.durationMin, 0);
+  const types = [...new Map(a.workouts.map((w) => [w.type.toLowerCase(), w.type])).values()].slice(0, 3);
   return (
     <Card title="Daily activity" action={<MoreLink href="/activity">Workouts</MoreLink>}>
-      <div className="flex items-start gap-3">
-        <div className="grid flex-1 grid-cols-3 gap-2">
-          {stats.map((s) => (
-            <div key={s.label} className="min-w-0">
-              <span className={cx('flex h-9 w-9 items-center justify-center rounded-full', s.tone)}><s.icon className="h-[18px] w-[18px]" aria-hidden /></span>
-              <p className="mt-2 truncate text-[20px] font-bold leading-tight tabular">{s.value}{s.unit && <span className="ml-0.5 text-[12px] font-semibold text-muted">{s.unit}</span>}</p>
-              <p className="text-[12px] text-muted">{s.label}</p>
-            </div>
-          ))}
+      <div className="flex items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[14px] font-medium text-muted">{show ? 'Calories burned' : 'Active minutes'}</p>
+          <p className="mt-1 text-[44px] font-bold leading-none tracking-tight tabular">
+            {show ? a.burned.toLocaleString() : d.activeMinutes}
+            {show && <span className="ml-1.5 text-[16px] font-semibold text-muted">kcal</span>}
+          </p>
         </div>
         <PlusCircle onClick={() => setOpen(true)} label="Log workout" />
       </div>
+      <div className="mt-4 divide-y divide-line border-t border-line">
+        <div className="flex items-center justify-between gap-3 py-3">
+          <div>
+            <p className="text-[13px] font-medium text-muted">Steps</p>
+            <p className="text-[20px] font-bold leading-tight tabular">{a.steps != null ? a.steps.toLocaleString() : '—'}</p>
+          </div>
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-move-soft text-move"><Footprints className="h-5 w-5" aria-hidden /></span>
+        </div>
+        <div className="flex items-center justify-between gap-3 py-3">
+          <div>
+            <p className="text-[13px] font-medium text-muted">Workouts</p>
+            <p className="text-[20px] font-bold leading-tight tabular">{workoutMin ? fmtMin(workoutMin) : '—'}</p>
+            {show && d.activeMinutes > 0 && <p className="text-[12px] text-muted tabular">{d.activeMinutes} active min today</p>}
+          </div>
+          {types.length ? (
+            <span className="flex -space-x-3" aria-hidden>
+              {types.map((t) => <span key={t} className={cx('flex h-11 w-11 items-center justify-center rounded-full text-[20px] ring-2 ring-surface', workoutTone(t))}>{workoutIcon(t)}</span>)}
+            </span>
+          ) : <span className="flex h-11 w-11 items-center justify-center rounded-full bg-subtle text-muted"><Dumbbell className="h-5 w-5" aria-hidden /></span>}
+        </div>
+      </div>
       {a.workouts.length > 0 && (
-        <ul className="mt-4 divide-y divide-line border-t border-line">
+        <ul className="divide-y divide-line border-t border-line">
           {a.workouts.map((w) => (
             <li key={w.id} className="flex items-center gap-3 py-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-subtle"><Dumbbell className="h-5 w-5" aria-hidden /></span>
+              <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[20px]', workoutTone(w.type))} aria-hidden>{workoutIcon(w.type)}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-semibold">{nameOf(w)}</span>
-                <span className="block text-[13px] text-muted tabular">{w.durationMin} min · about {w.kcal.toLocaleString()} kcal</span>
+                <span className="block text-[13px] text-muted tabular">{w.durationMin} min{show ? ` · about ${w.kcal.toLocaleString()} kcal` : ''}</span>
               </span>
               <button type="button" onClick={() => setDel(w)} aria-label={`Remove ${nameOf(w)}`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-subtle"><X className="h-5 w-5" /></button>
             </li>
