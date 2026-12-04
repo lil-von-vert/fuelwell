@@ -17,7 +17,7 @@ export const GET = withCtx(async (_req, ctx) => {
 export const POST = withCtx(async (req, ctx) => {
   requireAiConsent(ctx);
   if (!aiConfigured()) throw new HttpError(503, 'The AI assistant needs ANTHROPIC_API_KEY to be set on the server (see README).');
-  rateLimit(`chat:${ctx.userId}`, 30, 10 * 60_000);
+  await rateLimit(`chat:${ctx.userId}`, 30, 10 * 60_000);
   const d = await body(req, z.object({ conversationId: z.string().optional(), message: z.string().trim().min(1).max(4000) }));
   let conv = d.conversationId ? await db.aIConversation.findFirst({ where: { id: d.conversationId, userId: ctx.userId } }) : null;
   if (d.conversationId && !conv) throw new HttpError(404, 'Conversation not found');

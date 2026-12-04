@@ -83,9 +83,11 @@ export async function requireUser() {
   return u;
 }
 
-// Simple in-memory rate limiter (per server instance) for auth endpoints.
+const TOO_MANY = 'Too many attempts. Please wait a few minutes and try again.';
+
+// In-memory fallback, used only if the database is unreachable.
 const buckets = new Map<string, { count: number; reset: number }>();
-export function rateLimit(key: string, limit: number, windowMs: number) {
+function memoryLimit(key: string, limit: number, windowMs: number) {
   const now = Date.now();
   const b = buckets.get(key);
   if (!b || b.reset < now) {
@@ -93,5 +95,29 @@ export function rateLimit(key: string, limit: number, windowMs: number) {
     return;
   }
   b.count++;
-  if (b.count > limit) throw new HttpError(429, 'Too many attempts. Please wait a few minutes and try again.');
+  if (b.count > limit) throw new HttpError(429, TOO_MANY);
+}
+
+/**
+ * Counts attempts per key in the database, so limits hold across serverless instances.
+ * Allows `limit` attempts per `windowMs`; the next one gets a 429. Keys are hashed before storing.
+ */
+export async function rateLimit(key: string, limit: number, windowMs: number) {
+  const id = sha256(`rl:${key}`);
+  const now = new Date();
+  let count: number;
+  try {
+    const row = await db.rateLimit.findUnique({ where: { key: id } });
+    if (!row || row.resetAt < now) {
+      const resetAt = new Date(now.getTime() + windowMs);
+      await db.rateLimit.upsert({ where: { key: id }, create: { key: id, count: 1, resetAt }, update: { count: 1, resetAt } });
+      // Now and then, clear out expired counters.
+      if (Math.random() < 0.02) await db.rateLimit.deleteMany({ where: { resetAt: { lt: now } } }).catch(() => {});
+      return;
+    }
+    count = (await db.rateLimit.update({ where: { key: id }, data: { count: { increment: 1 } } })).count;
+  } catch {
+    return memoryLimit(key, limit, windowMs);
+  }
+  if (count > limit) throw new HttpError(429, TOO_MANY);
 }

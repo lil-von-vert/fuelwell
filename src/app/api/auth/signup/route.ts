@@ -22,7 +22,7 @@ const schema = z
   .refine((d) => d.password === d.confirmPassword, { message: 'Passwords do not match', path: ['confirmPassword'] });
 
 export const POST = route(async (req) => {
-  rateLimit(`signup:${req.headers.get('x-forwarded-for') ?? 'local'}`, 10, 15 * 60_000);
+  await rateLimit(`signup:${req.headers.get('x-forwarded-for') ?? 'local'}`, 10, 15 * 60_000);
   const d = await body(req, schema);
   const problems = passwordProblems(d.password);
   if (problems.length) throw new HttpError(400, `Password needs ${problems.join(', ')}.`);

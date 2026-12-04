@@ -1,6 +1,6 @@
 # FuelWell compliance tracker
 
-Last updated: 2026-11-27. M = mandatory rule, R = recommended.
+Last updated: 2026-12-04. M = mandatory rule, R = recommended.
 
 Statuses: NOT STARTED · IN PROGRESS · NEEDS INFORMATION · FAILED · PASSED · NOT APPLICABLE.
 
@@ -59,6 +59,24 @@ PASSED is used only when there is real evidence (a test that ran, or code that w
 | S16 | Interruptions, sleep, earphones, battery and heat | Guide 1.4 | M | NOT STARTED | Needs a real Galaxy device or Remote Test Lab. |
 | S17 | Target API level | Not stated by Samsung | R | PASSED | `android/variables.gradle`: targetSdk 36, compileSdk 36 (also meets Google Play's 2026 rule). |
 
+## Google Play
+
+Added 2026-12-04. Sources: Play Console Help (testing requirements for new personal accounts; account deletion requirements), Developer Program Policy.
+
+| ID | Requirement | M/R | Status | Evidence / next step |
+|---|---|---|---|---|
+| G1 | Play Console developer account owned by an adult ($25 one-time, ID verification) | M | NEEDS INFORMATION | Same as C6: a parent or guardian creates it. An organization account (D-U-N-S) skips G2. |
+| G2 | New personal accounts: closed test with at least 12 testers opted in for 14 days in a row before production access | M | NOT STARTED | Needs 12 real testers (family, friends, classmates' parents) who keep the app installed and use it. Plan ~3 weeks. |
+| G3 | Upload an Android App Bundle (AAB), Play App Signing | M | IN PROGRESS | 2026-12-04: `android.yml` release run now builds a signed AAB (plus the Galaxy APK); versionCode = run number. Needs the upload key secrets. |
+| G4 | Target API level (Android 15/16) | M | PASSED | targetSdk 36 (same as S17). |
+| G5 | Account deletion inside the app and from a web page | M | IN PROGRESS | In app: A8. Web: public `/delete-account` page (2026-12-04, local test 200 signed out; linked from Privacy and Support). Not deployed yet. Enter the URL in Play Console → Data safety. |
+| G6 | Data safety form | M | IN PROGRESS | Use the answers in `03-data-inventory.md`. |
+| G7 | Health apps declaration | M | NOT STARTED | Fill in Play Console → App content. FuelWell: nutrition and fitness tracking, not a medical device, no Health Connect. |
+| G8 | Content rating (IARC questionnaire), target audience and ads declaration | M | NOT STARTED | Target audience includes 13–17, so the Families/teen rules apply; no ads (A20). |
+| G9 | Privacy policy URL in Play Console and in the app | M | IN PROGRESS | Same as A7. |
+| G10 | Play Age Signals API for Texas | M (legal) | NOT STARTED | Same as C5/S13; native plugin needed. |
+| G11 | Login details for app review | M | NEEDS INFORMATION | Same as C7 (demo account). |
+
 ## Security and privacy (both stores)
 
 | ID | Requirement | M/R | Status | Evidence / next step |
@@ -67,7 +85,7 @@ PASSED is used only when there is real evidence (a test that ran, or code that w
 | X2 | HTTPS only | M | PASSED | API base is https; Vercel serves only HTTPS. |
 | X3 | Server-side authorisation on every user request | M | PASSED | Code review: user APIs go through `authed()`/`withCtx()` → `requireUser()`, and queries are scoped by `userId`. |
 | X4 | Secure password storage | M | PASSED | bcrypt hashes (code review, `src/lib/auth.ts`). |
-| X5 | Brute-force protection that works on serverless | M | FAILED | In-memory rate limits (M1). Move auth limits to the database. |
+| X5 | Brute-force protection that works on serverless | M | IN PROGRESS | 2026-12-04: limits now counted in the database (`RateLimit` table, hashed keys; in-memory only as a fallback if the database is down). Local test: 8 wrong passwords answered 401, the 9th and 10th 429. Not deployed yet. |
 | X6 | Account recovery works in production | M | FAILED | No email provider (C4). |
 | X7 | Data export | R | IN PROGRESS | Website: file download. App: JSON file through the share sheet (`shareDataExport`). Device test needed. |
 | X8 | Server enforcement of consent (AI) | M | PASSED | Every AI call checks `aiConsentAt` on the server (`requireAiConsent` in `src/lib/ai.ts`, plus `ctx.aiConsent` checks in the plan, report and event fallbacks). Tested with curl and in the browser 2026-11-27. |

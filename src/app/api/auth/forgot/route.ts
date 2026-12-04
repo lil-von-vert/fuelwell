@@ -13,7 +13,7 @@ const schema = z.object({ email: z.string().trim().email().max(254) });
 export const POST = route(async (req) => {
   const d = await body(req, schema);
   const email = d.email.toLowerCase();
-  rateLimit(`forgot:${email}`, 3, 15 * 60_000);
+  await rateLimit(`forgot:${email}`, 3, 15 * 60_000);
   const user = await db.user.findUnique({ where: { email } });
   const generic = { ok: true, message: `If an account exists for that email, we’ve sent a 6-digit code. It expires in ${RESET_CODE_MINUTES} minutes.` };
   if (!user) return json(generic);

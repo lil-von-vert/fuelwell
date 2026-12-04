@@ -13,7 +13,7 @@ const schema = z.object({
 
 // Lets people flag AI answers or scan results that are wrong, unsafe or offensive.
 export const POST = authed(async (req, user) => {
-  rateLimit(`report:${user.id}`, 20, 60 * 60_000);
+  await rateLimit(`report:${user.id}`, 20, 60 * 60_000);
   const d = await body(req, schema);
   await db.contentReport.create({ data: { userId: user.id, kind: d.kind, refId: d.refId ?? null, reason: d.reason, details: d.details || null, excerpt: d.excerpt?.slice(0, 2000) ?? null } });
   return json({ ok: true });

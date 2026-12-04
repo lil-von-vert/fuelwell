@@ -12,7 +12,7 @@ const WRONG = 'That code isn’t right. Check the email and try again.';
 export const POST = route(async (req) => {
   const d = await body(req, schema);
   const email = d.email.toLowerCase();
-  rateLimit(`reset-verify:${email}`, 10, 15 * 60_000);
+  await rateLimit(`reset-verify:${email}`, 10, 15 * 60_000);
   const user = await db.user.findUnique({ where: { email }, select: { id: true } });
   if (!user) throw new HttpError(400, WRONG);
   const row = await db.passwordResetToken.findFirst({ where: { userId: user.id, usedAt: null, codeHash: { not: null } }, orderBy: { createdAt: 'desc' } });

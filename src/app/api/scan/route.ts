@@ -29,7 +29,7 @@ const FEEDBACK_RULE = 'balance_feedback: one or two encouraging sentences about 
 export const POST = withCtx(async (req, ctx) => {
   requireAiConsent(ctx);
   if (!aiConfigured()) throw new HttpError(503, 'The AI food scanner needs an Anthropic API key (ANTHROPIC_API_KEY). You can still log this meal manually in the journal.');
-  rateLimit(`scan:${ctx.userId}`, 20, 10 * 60_000);
+  await rateLimit(`scan:${ctx.userId}`, 20, 10 * 60_000);
   const d = await body(req, schema);
   const content: Anthropic.MessageParam['content'] = d.image && d.mediaType
     ? [

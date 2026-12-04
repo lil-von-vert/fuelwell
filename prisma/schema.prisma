@@ -79,6 +79,16 @@ model Session {
   @@index([userId])
 }
 
+// Sign-in / reset / signup attempt counters. Stored in the database so limits hold across serverless instances.
+// key is a SHA-256 hash of the limit name + identifier (no raw emails or IPs stored).
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
 model PasswordResetToken {
   id        String    @id @default(cuid())
   userId    String

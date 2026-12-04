@@ -8,7 +8,7 @@ const schema = z.object({ identifier: z.string().trim().min(1).max(254), passwor
 export const POST = route(async (req) => {
   const d = await body(req, schema);
   const id = d.identifier.toLowerCase();
-  rateLimit(`login:${id}`, 8, 10 * 60_000);
+  await rateLimit(`login:${id}`, 8, 10 * 60_000);
   const user = await db.user.findFirst({ where: { OR: [{ email: id }, { username: id }] } });
   // Same error for unknown user and wrong password (no account enumeration).
   if (!user || !(await verifyPassword(d.password, user.passwordHash))) throw new HttpError(401, 'Incorrect username/email or password.');

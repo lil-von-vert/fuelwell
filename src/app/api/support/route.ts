@@ -13,7 +13,7 @@ const schema = z.object({
 
 // Public contact form (works signed in or out).
 export const POST = route(async (req) => {
-  rateLimit(`support:${req.headers.get('x-forwarded-for') ?? 'local'}`, 5, 60 * 60_000);
+  await rateLimit(`support:${req.headers.get('x-forwarded-for') ?? 'local'}`, 5, 60 * 60_000);
   const d = await body(req, schema);
   const user = await getCurrentUser().catch(() => null);
   await db.supportMessage.create({ data: { userId: user?.id ?? null, name: d.name, email: d.email.toLowerCase(), topic: d.topic, message: d.message } });

@@ -1,15 +1,17 @@
 # Builds the Android app on GitHub (no Android tools needed on the laptop).
 # - Every run: a debug APK for testing on a phone (Actions → this run → Artifacts).
-# - Manual run with "release" ticked: a signed release APK for Galaxy Store, if the signing
-#   secrets exist. Create the upload key once and keep a backup: losing it blocks updates.
+# - Manual run with "release" ticked: a signed release AAB for Google Play and a signed release
+#   APK for Galaxy Store, if the signing secrets exist. Create the upload key once and keep a
+#   backup: losing it blocks updates (Google Play can reset an upload key; Galaxy Store can't).
 #   Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #   Variables: NEXT_PUBLIC_LEGAL_NAME, NEXT_PUBLIC_CONTACT_EMAIL, NEXT_PUBLIC_LEGAL_COUNTRY
+#   versionCode = GitHub run number, so every build is higher than the last upload.
 name: Android app
 on:
   workflow_dispatch:
     inputs:
       release:
-        description: Build a signed release APK for Galaxy Store
+        description: Build signed release files (AAB for Google Play, APK for Galaxy Store)
         type: boolean
         default: false
   push:
@@ -25,6 +27,7 @@ jobs:
       NEXT_PUBLIC_LEGAL_NAME: ${{ vars.NEXT_PUBLIC_LEGAL_NAME }}
       NEXT_PUBLIC_CONTACT_EMAIL: ${{ vars.NEXT_PUBLIC_CONTACT_EMAIL }}
       NEXT_PUBLIC_LEGAL_COUNTRY: ${{ vars.NEXT_PUBLIC_LEGAL_COUNTRY }}
+      VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -45,7 +48,7 @@ jobs:
         with:
           name: fuelwell-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
-      - name: Signed release APK
+      - name: Signed release AAB (Google Play) and APK (Galaxy Store)
         if: ${{ inputs.release }}
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -55,12 +58,20 @@ jobs:
         run: |
           test -n "$KS_B64" || { echo "Signing secrets are missing"; exit 1; }
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          trap 'rm -f "$RUNNER_TEMP/upload.jks"' EXIT
+          npx cap build android --androidreleasetype AAB --signing-type jarsigner \
+            --keystorepath "$RUNNER_TEMP/upload.jks" --keystorepass "$KS_PASS" \
+            --keystorealias "$KEY_ALIAS" --keystorealiaspass "$KEY_PASS"
           npx cap build android --androidreleasetype APK --signing-type apksigner \
             --keystorepath "$RUNNER_TEMP/upload.jks" --keystorepass "$KS_PASS" \
             --keystorealias "$KEY_ALIAS" --keystorealiaspass "$KEY_PASS"
-          rm -f "$RUNNER_TEMP/upload.jks"
       - uses: actions/upload-artifact@v4
         if: ${{ inputs.release }}
         with:
-          name: fuelwell-release-apk
+          name: fuelwell-release-aab-google-play
+          path: android/app/build/outputs/bundle/release/*.aab
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.release }}
+        with:
+          name: fuelwell-release-apk-galaxy-store
           path: android/app/build/outputs/apk/release/*.apk

@@ -54,7 +54,7 @@ export default function Privacy() {
           <li><b>Access and export:</b> download everything as a file in Settings → Data &amp; privacy.</li>
           <li><b>Correct:</b> edit your answers anytime in Settings.</li>
           <li><b>AI features:</b> allow or withdraw anytime in Settings → Data &amp; privacy. Withdrawing stops all AI requests straight away.</li>
-          <li><b>Delete:</b> delete your account in Settings → Data &amp; privacy.</li>
+          <li><b>Delete:</b> delete your account in Settings → Data &amp; privacy, or follow the steps on our <a href="/delete-account">account deletion page</a> (works even if you can’t sign in).</li>
           <li><b>Other rights:</b> depending on where you live (for example under the GDPR/UK GDPR or US state privacy laws such as the CCPA), you may also object to or restrict processing, and complain to your local data-protection authority. We don’t sell or “share” personal information for targeted advertising.</li>
         </ul>
       </S>

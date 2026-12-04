@@ -17,7 +17,7 @@ export default function Support() {
         </ul>
       </S>
       <S title="Privacy requests">
-        <p>You can export or delete your data yourself anytime in <b>Settings → Data &amp; privacy</b>. For anything else (for example a question about how your data is used), choose “Privacy request” above.</p>
+        <p>You can export or delete your data yourself anytime in <b>Settings → Data &amp; privacy</b> (<a href="/delete-account">how to delete your account</a>). For anything else (for example a question about how your data is used), choose “Privacy request” above.</p>
       </S>
       <S title="Need urgent help?">
         <p>FuelWell can’t give medical help. If you feel unwell, contact a doctor. In an emergency, call your local emergency number. If you’re struggling with eating, please reach out to a healthcare professional or an eating-disorder support line in your country.</p>
