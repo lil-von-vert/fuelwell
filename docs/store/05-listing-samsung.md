@@ -113,3 +113,30 @@ Status: DRAFT. Nothing submitted. Specs from https://support.google.com/googlepl
 **Data safety:** answers in `03-data-inventory.md` → "Google Play Data safety answers".
 
 **App access (reviewer login):** same demo account and steps as the Apple reviewer notes. [demo account not created yet — needs the owner's OK]
+
+## Upload key setup (for a parent, done once)
+
+The upload key signs every file sent to Google Play. Only the parent types the password; never paste it into chat, email or a file in the project. With Play App Signing, Google keeps the real app signing key, so a lost upload key can be reset by Google support (Galaxy Store can't reset it).
+
+1. **Install Java** (needed for `keytool`): download the Eclipse Temurin JDK 21 installer for Windows from https://adoptium.net and run it.
+2. **Make the key** in PowerShell, in a folder outside the project (for example `Documents\FuelWell-keys`):
+   ```powershell
+   keytool -genkeypair -v -keystore fuelwell-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   It asks for a password (twice) and a name/organisation. Use a long, new password. The key password is the same as this password.
+3. **Back it up now**: save `fuelwell-upload.jks` in two places (for example a USB stick and the parent's own cloud drive), and the password in a password manager.
+4. **Copy the key as text** to the clipboard:
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("fuelwell-upload.jks")) | Set-Clipboard
+   ```
+5. **Add 4 GitHub secrets**: github.com → `lil-von-vert/fuelwell` → Settings → Secrets and variables → Actions → New repository secret.
+
+   | Name | Value |
+   |---|---|
+   | `ANDROID_KEYSTORE_BASE64` | Paste the clipboard from step 4 |
+   | `ANDROID_KEYSTORE_PASSWORD` | The password |
+   | `ANDROID_KEY_ALIAS` | `upload` |
+   | `ANDROID_KEY_PASSWORD` | The same password |
+
+6. **Clear the clipboard**: `Set-Clipboard -Value " "`.
+7. **Build**: Actions → Android app → Run workflow → branch `store-readiness` → tick "Build signed release files" → Run. The `.aab` appears under the run's Artifacts (`fuelwell-release-aab-google-play`).
