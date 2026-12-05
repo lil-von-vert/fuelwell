@@ -30,7 +30,7 @@ FuelWell builds a simple plan around your day: meals that fit your schedule and 
 - Weekly challenges and a Weekly Review of what went well
 - An AI assistant for meal ideas and questions about food (optional; it only runs after you allow it)
 
-Safe for teens: people aged 13–17 get growth-focused guidance with no weight-loss goals, calorie cuts or fasting tools.
+Safe for teens: people aged 13–17 can log food and see its calories and nutrients, but get no daily calorie targets, weight-loss goals, calorie cuts or fasting tools.
 
 FuelWell gives general wellness information, not medical advice, and is not a medical device. Numbers from photos and AI are estimates. Talk to a doctor or registered dietitian about medical conditions.
 
@@ -52,7 +52,8 @@ FuelWell's own minimum age is 13 (Terms, sign-up date-of-birth check). Draft ans
 - Unrestricted web access: **No**. User-generated content shared with others, messaging, chat with other users: **No**.
 - Advertising: **No**.
 - AI assistant / chatbot: **Yes** if asked (private chat with an AI about food and nutrition; it refuses medical diagnosis).
-- Choose a rating of at least **13+** so the store matches the app's own rule. Re-check every question against the live questionnaire; Apple added descriptors in November 2026.
+- Choose **13+** (Apple's tiers are 4+, 9+, 13+, 16+, 18+) so the store matches the app's own rule. Re-check every question against the live questionnaire; Apple added descriptors in November 2026.
+- If asked about age assurance or parental controls: the app checks the birth date at sign-up, blocks under-13s, and applies teen rules on the server for ages 13–17. There are no parental controls. Declared Age Range (Texas) is not built yet (A13).
 
 ## App Privacy (nutrition label)
 
@@ -83,8 +84,9 @@ How to try the main features:
    Data export: Settings → Data & privacy → Download my data (opens the share sheet).
 
 The app is free, has no purchases, ads or tracking. Health numbers are labelled as estimates
-and the app shows "not medical advice" notices. Users aged 13–17 never see weight-loss goals,
-calorie cuts or fasting.
+and the app shows "not medical advice" notices. Users aged 13–17 never get daily calorie or macro
+targets, weight-loss goals, calorie cuts or fasting (checked on the server). Under-13s cannot
+sign up. A 13–17 user cannot change their birth date to 18 or older.
 
 Contact: [owner's name, phone, email]
 ```

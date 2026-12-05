@@ -91,7 +91,22 @@ Status: DRAFT. Nothing submitted. Specs from https://support.google.com/googlepl
 
 **Target audience:** 13–15, 16–17, 18+. Not designed for children under 13. Teen rules: no risky challenges (FuelWell challenges are water/activity/vegetable habits), no addictive mechanics, no purchases.
 
-**Content rating (IARC):** no violence, sexual content, profanity, drugs, gambling; no user-to-user communication; no location sharing; no purchases. Mention the private AI assistant if asked.
+**Content rating (IARC):** no violence, sexual content, profanity, drugs, gambling; no user-to-user communication; no location sharing; no purchases. Mention the private AI assistant if asked. Pick the questionnaire category that the Play Console help suggests for health and fitness apps **[confirm in Play Console]**.
+
+**Other App content declarations (Play Console → App content):**
+
+| Declaration | Answer |
+|---|---|
+| Ads | No, the app has no ads |
+| Advertising ID | Not used (check the merged release manifest has no `com.google.android.gms.permission.AD_ID`) |
+| Financial features | None |
+| Government app | No |
+| News app | No |
+| Health apps | See above |
+| Data safety | See `03-data-inventory.md` |
+| Target audience and content | 13–15, 16–17, 18+; the store listing does not appeal to children |
+
+**Teen rules to state if Play asks (Families / teen review):** under-13s cannot sign up; ages 13–17 can log food and see its calories but get no daily calorie or macro targets, weight-loss goals, calorie cuts or fasting, all enforced on the server.
 
 **AI-generated content** (https://support.google.com/googleplay/android-developer/answer/13985936): every AI output has an in-app "Report" link (assistant, scan, meal ideas and AI meals in the plan, nutrition strategy, Weekly Review, event tips). Someone must read `ContentReport` rows regularly (human process).
 

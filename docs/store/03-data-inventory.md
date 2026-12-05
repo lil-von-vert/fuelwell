@@ -71,6 +71,7 @@ Source rules: https://support.google.com/googleplay/android-developer/answer/107
 
 - Does the app collect or share user data? **Yes, collects.** Shared: **No**.
 - Is all data encrypted in transit? **Yes** (HTTPS only; cleartext blocked).
+- Is any data collected only on the device and never sent? The under-13 gate cookie stays on the device; it is not collected.
 - Can users request deletion? **Yes**: in-app (Settings → Data & privacy → Delete account) and web link `https://<site>/delete-account` (must be deployed first; returned 307 on 2026-12-04).
 
 | Play data type | Collected | Required/optional | Purposes |
