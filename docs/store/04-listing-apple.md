@@ -32,7 +32,9 @@ FuelWell builds a simple plan around your day: meals that fit your schedule and 
 
 Safe for teens: people aged 13–17 get growth-focused guidance with no weight-loss goals, calorie cuts or fasting tools.
 
-FuelWell gives general wellness information, not medical advice. Numbers from photos and AI are estimates. Talk to a doctor or registered dietitian about medical conditions.
+FuelWell gives general wellness information, not medical advice, and is not a medical device. Numbers from photos and AI are estimates. Talk to a doctor or registered dietitian about medical conditions.
+
+<!-- Wording rule (Apple 2.3.8): no "for kids" / "for children" anywhere in the metadata; "teens" is fine. -->
 
 No ads. No tracking. Your data is never sold. Delete your account and all data anytime in Settings.
 
@@ -75,7 +77,9 @@ How to try the main features:
    Settings → Data & privacy → AI features.
 4. Reminders: Settings → Notifications → Phone notifications. The permission prompt appears
    only when that switch is turned on.
-5. Account deletion: Settings → Data & privacy → Delete account (password + typing DELETE).
+5. Every AI answer (assistant, scan result, meal ideas, nutrition strategy, Weekly Review,
+   event tips) has a "Report" link; reports are stored for the team to review.
+6. Account deletion: Settings → Data & privacy → Delete account (password + typing DELETE).
    Data export: Settings → Data & privacy → Download my data (opens the share sheet).
 
 The app is free, has no purchases, ads or tracking. Health numbers are labelled as estimates

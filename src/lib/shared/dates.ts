@@ -71,6 +71,11 @@ export function daysBetween(a: string, b: string): number {
   return Math.round((toDate(b).getTime() - toDate(a).getTime()) / 86400000);
 }
 
+/** The date someone born on `dob` turns 13 ("YYYY-MM-DD"); sign-up stays blocked on a device until then. */
+export function ageGateUntil(dob: string): string {
+  return `${Number(dob.slice(0, 4)) + 13}${dob.slice(4, 10)}`;
+}
+
 export function ageOn(dob: Date | string, on: string): number {
   const b = typeof dob === 'string' ? dob.slice(0, 10) : fromDate(dob);
   const [by, bm, bd] = b.split('-').map(Number);
@@ -120,4 +125,10 @@ export function relativeDay(d: string, today: string): string {
   if (diff === -1) return 'Yesterday';
   if (diff === 1) return 'Tomorrow';
   return fmtDate(d, 'weekday');
+}
+
+/** True for a real calendar date in YYYY-MM-DD form (rejects e.g. 2010-02-30). */
+export function isRealDate(d: string): boolean {
+  const t = Date.parse(d + 'T00:00:00Z');
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d;
 }

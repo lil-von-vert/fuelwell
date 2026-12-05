@@ -16,6 +16,7 @@ type StepId = 'goal' | 'diet' | 'allergies' | 'gender' | 'age' | 'activity' | 'h
 
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const AGES = range(13, 100);
+const TEEN_AGES = range(13, 17);
 const CM = range(120, 230);
 const INCHES = range(48, 90);
 const KG = range(30, 250);
@@ -79,6 +80,8 @@ export default function Onboarding() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
+  // Under 18 at sign-up: the age wheel stays under 18 (the server refuses 18+ too, see saveSection).
+  const [teenLocked, setTeenLocked] = useState(false);
 
   useEffect(() => {
     api<D>('/api/profile').then((p) => {
@@ -87,6 +90,7 @@ export default function Onboarding() {
       if (!p.food.dietStyle) p.food.dietStyle = p.food.vegan ? 'vegan' : p.food.vegetarian ? 'vegetarian' : 'balanced';
       if (!p.goals.goalPace) p.goals.goalPace = 'optimal';
       const minorNow = ageOn(p.basic.dateOfBirth, todayStr()) < 18;
+      setTeenLocked(minorNow);
       setGoal(minorNow ? (TEEN_GOALS.some((g) => g.value === p.goals.goals[0]) ? p.goals.goals[0] : null) : (['lose', 'maintain', 'gain'].includes(p.goals.weightGoal) ? p.goals.weightGoal : null));
       setData(p);
     }).catch((e) => setError(e.message));
@@ -256,8 +260,9 @@ export default function Onboarding() {
             <>
               <QuestionBubble title="What’s your age?" />
               <div className="mt-10">
-                <WheelPicker label="Age" values={AGES} value={Math.min(100, Math.max(13, age))} unit="years" onChange={(a) => set('basic', { dateOfBirth: dobForAge(data.basic.dateOfBirth, a, today) })} />
+                <WheelPicker label="Age" values={teenLocked ? TEEN_AGES : AGES} value={Math.min(teenLocked ? 17 : 100, Math.max(13, age))} unit="years" onChange={(a) => set('basic', { dateOfBirth: dobForAge(data.basic.dateOfBirth, a, today) })} />
               </div>
+              {teenLocked && <p className="mt-6 text-center text-[13px] text-muted">If your birth date is wrong, contact us through Support.</p>}
             </>
           )}
 
@@ -293,7 +298,7 @@ export default function Onboarding() {
               <div className="mt-6">
                 <WheelPicker key={data.basic.weightUnit} label="Weight" values={lb ? LB : KG} value={Math.min(lb ? 550 : 250, Math.max(lb ? 66 : 30, toUnit(data.basic.weightKg ?? 70)))} unit={data.basic.weightUnit} onChange={(n) => set('basic', { weightKg: fromUnit(n) })} />
               </div>
-              <InfoCard>We use your weight to estimate how much water{minor ? ' and energy for healthy growth' : ' and energy'} you need. It’s private and optional — skip it if you prefer.</InfoCard>
+              <InfoCard>We use your weight to estimate how much water{minor ? '' : ' and energy'} you need. It’s private and optional — skip it if you prefer.</InfoCard>
             </>
           )}
 
@@ -353,6 +358,8 @@ export default function Onboarding() {
               if (step === 'target') set('goals', { goalWeightKg: null });
             })} className="mt-2 w-full py-2 text-[15px] font-semibold text-muted hover:text-ink">Skip</button>
           )}
+          {/* Keeps Continue in the same place on every step, so a tap meant for Continue never lands on Skip. */}
+          {!skippable && <div aria-hidden className="mt-2 w-full py-2 text-[15px]">&nbsp;</div>}
         </div>
       </footer>
     </div>
@@ -394,13 +401,16 @@ function Personalizing({ onDone }: { onDone: (p: Preview) => void }) {
   const [attempt, setAttempt] = useState(0);
   const done = useRef(onDone);
   done.current = onDone;
+  // One save per attempt: React's dev double-run of effects used to send "complete" twice at once.
+  const sent = useRef<{ attempt: number; work: Promise<Preview> } | null>(null);
 
   useEffect(() => {
     let alive = true;
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     setError(null); setRow(0); setFill(0);
     // Saves the plan (meals, nutrition, workouts, reminders) and then reads back the personalised results.
-    const work = api('/api/profile', { method: 'PUT', body: { sections: {}, complete: true } }).then(() => api<Preview>('/api/plan/preview'));
+    if (sent.current?.attempt !== attempt) sent.current = { attempt, work: api('/api/profile', { method: 'PUT', body: { sections: {}, complete: true } }).then(() => api<Preview>('/api/plan/preview')) };
+    const work = sent.current.work;
     (async () => {
       for (let i = 0; i < TASKS.length; i++) {
         if (!alive) return;
@@ -463,7 +473,7 @@ function Summary({ p, onNext }: { p: Preview; onNext: () => void }) {
   const goalLine = p.isMinor
     ? `${TEEN_GOALS.find((g) => g.value === p.minorGoal)?.title ?? 'Build healthy habits'} with ${p.challenges.length || 1} habit challenge${p.challenges.length === 1 ? '' : 's'} to start.`
     : p.goalWeightKg && p.weightKg && p.weeksToGoal
-      ? `${p.weightGoal === 'lose' ? 'Lose' : 'Gain'} ${w(Math.abs(p.weightKg - p.goalWeightKg))} in about ${p.weeksToGoal} weeks, at a ${p.pace} pace.`
+      ? `${p.weightGoal === 'lose' ? 'Lose' : 'Gain'} ${w(Math.abs(p.weightKg - p.goalWeightKg))} in about ${p.weeksToGoal} weeks, at ${p.pace === 'optimal' ? 'an' : 'a'} ${p.pace} pace.`
       : p.weightGoal === 'lose' ? 'Lose weight gradually with balanced meals.' : p.weightGoal === 'gain' ? 'Gain weight gradually alongside your training.' : 'Maintain your weight with balanced eating and regular activity.';
 
   return (
@@ -523,7 +533,7 @@ function PlanScreen({ p, onBack }: { p: Preview; onBack: () => void }) {
   const heading = proj?.kind === 'weight' && p.goalWeightKg
     ? `Reach ${shown(p.goalWeightKg)} ${p.units.weight} by ${fmtDate(proj.goalDate, 'long')}`
     : p.isMinor ? `Build ${p.challenges.length || 1} healthy habit${p.challenges.length === 1 ? '' : 's'} by ${fmtDate(proj?.goalDate ?? p.today, 'long')}`
-    : p.weightGoal === 'lose' || p.weightGoal === 'gain' ? `${p.weightGoal === 'lose' ? 'Lose' : 'Gain'} weight at a ${p.pace} pace, starting today`
+    : p.weightGoal === 'lose' || p.weightGoal === 'gain' ? `${p.weightGoal === 'lose' ? 'Lose' : 'Gain'} weight at ${p.pace === 'optimal' ? 'an' : 'a'} ${p.pace} pace, starting today`
     : `Stay balanced and active by ${fmtDate(proj?.goalDate ?? p.today, 'long')}`;
   const meals = p.mealNames.length ? p.mealNames : [{ name: 'oatmeal', slot: 'breakfast' }, { name: 'chicken salad', slot: 'lunch' }, { name: 'salmon rice', slot: 'dinner' }];
 

@@ -9,7 +9,7 @@ import { generateNutritionPlan } from './nutrition/strategy';
 import { syncReminders } from './reminders';
 import { getWeekPlan } from './fitness';
 import { syncWeekList } from './grocery';
-import { addDays, ageOn, todayIn } from './shared/dates';
+import { addDays, ageOn, isRealDate, todayIn } from './shared/dates';
 import { ensureCatalog, startChallenges } from './engagement';
 import { checkGoalWeight } from './shared/weight';
 
@@ -17,9 +17,11 @@ const hm = z.string().regex(/^\d{2}:\d{2}$/);
 const hmOpt = hm.nullable().optional().or(z.literal('').transform(() => null));
 const str = (max = 200) => z.string().trim().max(max);
 
+export const AGE_LOCKED_MESSAGE = 'Your birth date can’t be changed to an age of 18 or over in the app. If it’s wrong, please contact us through Support.';
+
 export const sectionSchemas = {
   basic: z.object({
-    firstName: str(50).min(1), lastName: str(50).min(1), dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    firstName: str(50).min(1), lastName: str(50).optional().default(''), dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate, 'is not a valid date'),
     gender: z.enum(['female', 'male', 'nonbinary', 'prefer_not']).nullable().optional(),
     heightCm: z.number().min(80).max(250).nullable().optional(), weightKg: z.number().min(25).max(350).nullable().optional(),
     measurementSystem: z.enum(['metric', 'imperial']), weightUnit: z.enum(['kg', 'lb']), waterUnit: z.enum(['ml', 'l', 'oz', 'cup']),
@@ -116,8 +118,14 @@ export async function saveSection(userId: string, section: Section, raw: unknown
   switch (section) {
     case 'basic': {
       const b = d as z.infer<typeof sectionSchemas.basic>;
-      const age = ageOn(b.dateOfBirth, todayIn(b.timezone));
-      if (age < 13 || age > 120) throw new HttpError(400, 'Please enter a valid date of birth (users must be 13 or older).');
+      const today = todayIn(b.timezone);
+      const age = ageOn(b.dateOfBirth, today);
+      if (age < 13 || age > 120 || b.dateOfBirth > today) throw new HttpError(400, 'Please enter a valid date of birth (users must be 13 or older).');
+      // Under-18 protections must not be switched off by editing the birth date (Settings or the onboarding age wheel).
+      // A minor can still correct it to another under-18 date; adults can change it freely. Turning 18 naturally works
+      // because the stored date then gives 18+.
+      const current = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { dateOfBirth: true } });
+      if (ageOn(current.dateOfBirth, today) < 18 && age >= 18) throw new HttpError(403, AGE_LOCKED_MESSAGE, 'age_locked');
       await db.user.update({ where: { id: userId }, data: { firstName: b.firstName, lastName: b.lastName, dateOfBirth: new Date(b.dateOfBirth + 'T00:00:00Z') } });
       const data = { gender: b.gender ?? null, heightCm: b.heightCm ?? null, weightKg: b.weightKg ?? null, measurementSystem: b.measurementSystem, weightUnit: b.weightUnit, waterUnit: b.waterUnit, country: b.country ?? null, timezone: b.timezone };
       await db.profile.upsert({ where: { userId }, create: { userId, ...data }, update: data });
@@ -147,9 +155,11 @@ export async function saveSection(userId: string, section: Section, raw: unknown
       const g = d as z.infer<typeof sectionSchemas.goals>;
       // Goal weight: adults with a lose/gain goal only, and only within a healthy range for their height.
       let goalWeightKg: number | null | undefined = undefined;
-      if (g.goalWeightKg !== undefined) {
-        const [u, p] = await Promise.all([db.user.findUniqueOrThrow({ where: { id: userId }, select: { dateOfBirth: true } }), db.profile.findUnique({ where: { userId } })]);
-        const adult = ageOn(u.dateOfBirth, todayIn(p?.timezone ?? 'UTC')) >= 18;
+      const [u, p] = await Promise.all([db.user.findUniqueOrThrow({ where: { id: userId }, select: { dateOfBirth: true } }), db.profile.findUnique({ where: { userId } })]);
+      const adult = ageOn(u.dateOfBirth, todayIn(p?.timezone ?? 'UTC')) >= 18;
+      // Under 18: no weight-loss or weight-gain goal is stored at all (it would otherwise switch on at 18).
+      if (!adult && (g.weightGoal === 'lose' || g.weightGoal === 'gain')) { g.weightGoal = 'none'; goalWeightKg = null; }
+      if (g.goalWeightKg !== undefined && goalWeightKg === undefined) {
         if (!adult || (g.weightGoal !== 'lose' && g.weightGoal !== 'gain') || g.goalWeightKg === null) goalWeightKg = null;
         else {
           const c = checkGoalWeight({ direction: g.weightGoal, currentKg: p?.weightKg, heightCm: p?.heightCm, goalKg: g.goalWeightKg });

@@ -127,3 +127,7 @@ export const FOOD_GROUPS = [
 export function labelOf(list: Opt[], v?: string | null) {
   return list.find((x) => x.value === v)?.label ?? v ?? '';
 }
+
+/** What a user can flag with the in-app Report button (every AI output has one). Stored as ContentReport.kind. */
+export const REPORT_KINDS = ['assistant', 'scan', 'meal', 'strategy', 'weekly_review', 'event_tips', 'other'] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number];

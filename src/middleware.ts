@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 // Fast edge check: app pages require a session cookie. Real validation happens server-side
 // (getCurrentUser) in the app layout and every API route.
-const PUBLIC = ['/', '/login', '/signup', '/forgot-password', '/reset-password', '/privacy', '/terms', '/cookies', '/refunds', '/accessibility', '/support', '/delete-account'];
+const PUBLIC = ['/', '/login', '/signup', '/forgot-password', '/reset-password', '/privacy', '/terms', '/cookies', '/refunds', '/accessibility', '/support', '/delete-account', '/consumer-health-data', '/licenses'];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

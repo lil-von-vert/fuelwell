@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { ReportButton } from './report-button';
 import { Check, ChevronDown, Heart, PartyPopper, Pencil, RefreshCw, Trash2, Coffee, Sandwich, Soup, Apple, Minus, Plus } from 'lucide-react';
 import { Button, cx } from './ui';
 
@@ -66,6 +67,11 @@ export function RecipeDetails({ meal, servings = 1, isMinor }: { meal: Meal; ser
   );
 }
 
+/** Short text of an AI meal for a content report. */
+export function mealExcerpt(m: Meal) {
+  return [m.name, m.reasons?.[0], m.ingredients.map((i) => i.name).join(', '), ...m.steps].filter(Boolean).join('\n').slice(0, 2000);
+}
+
 export type PlanItem = { id: string; slot: string; servings: number; logged: boolean; favorite: boolean; source: string; customized: boolean; meal: Meal; alternativeNames?: string[] };
 
 export function MealCard({ item, isMinor, readOnly, onReplace, onLog, onFavorite, onEdit, onRemove, onServings, busy }: {
@@ -118,6 +124,7 @@ export function MealCard({ item, isMinor, readOnly, onReplace, onLog, onFavorite
             </div>
           )}
           <RecipeDetails meal={m} servings={item.servings} isMinor={isMinor} />
+          {item.source === 'ai' && <ReportButton kind="meal" refId={item.id} excerpt={mealExcerpt(m)} className="-ml-2 mt-2" />}
         </div>
       )}
     </div>

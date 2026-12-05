@@ -7,6 +7,13 @@
  */
 const NATIVE = process.env.NEXT_PUBLIC_NATIVE === '1';
 
+// Everything the website loads comes from its own origin (fonts are self-hosted by next/font; photos are data:/blob: URLs).
+const CSP = [
+  "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
+  "font-src 'self'", "connect-src 'self'", "media-src 'self' blob:", "worker-src 'self'", "manifest-src 'self'",
+  "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+].join('; ');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = NATIVE
   ? {
@@ -35,6 +42,9 @@ const nextConfig = NATIVE
               { key: 'X-Frame-Options', value: 'DENY' },
               // Camera is needed for the food scanner and barcode reader (same origin only).
               { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
+              // Report-only for now: the browser logs violations but blocks nothing. Next.js inline scripts and
+              // styles need 'unsafe-inline'. Switch to Content-Security-Policy after checking the live site's console.
+              { key: 'Content-Security-Policy-Report-Only', value: CSP },
             ],
           },
         ];

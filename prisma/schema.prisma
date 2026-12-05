@@ -105,7 +105,7 @@ model PasswordResetToken {
 model ContentReport {
   id        String   @id @default(cuid())
   userId    String
-  kind      String // assistant | scan | meal | other
+  kind      String // assistant | scan | meal | strategy | weekly_review | event_tips | other
   refId     String?
   reason    String
   details   String?

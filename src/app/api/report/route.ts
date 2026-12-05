@@ -2,9 +2,10 @@ import { z } from 'zod';
 import { db } from '@/lib/db';
 import { authed, body, json } from '@/lib/api';
 import { rateLimit } from '@/lib/auth';
+import { REPORT_KINDS } from '@/lib/shared/options';
 
 const schema = z.object({
-  kind: z.enum(['assistant', 'scan', 'meal', 'other']),
+  kind: z.enum(REPORT_KINDS),
   refId: z.string().max(100).optional(),
   reason: z.enum(['wrong', 'unsafe', 'allergen', 'offensive', 'other']),
   details: z.string().trim().max(1000).optional(),

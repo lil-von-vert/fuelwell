@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  Activity, ArrowLeft, Bell, BookOpen, CalendarClock, Download, Droplet, FileText, Globe, HeartPulse, Info, KeyRound, LayoutGrid, LogOut, MessageSquare,
-  Palette, Plug, Ruler, Salad, Shield, ShieldCheck, Sparkles, Star, Target, Trash2, User, UtensilsCrossed, Flame,
+  Activity, ArrowLeft, Bell, BookOpen, CalendarClock, Download, Droplet, FileText, HeartPulse, Info, KeyRound, LayoutGrid, LogOut, MessageSquare,
+  Plug, Ruler, Salad, Shield, ShieldCheck, Sparkles, Target, Trash2, User, UtensilsCrossed, Flame,
 } from 'lucide-react';
 import { api, changed, go as navigate, IS_NATIVE, useApi } from '@/lib/client';
 import { Button, ErrorBox, Field, Input, Loading, Modal, Notice, NumberInput, PasswordInput, Switch, Textarea, cx } from '@/components/ui';
@@ -36,7 +36,7 @@ const CARDS: { key: string; label: string }[] = [
   { key: 'achievements', label: 'Recent achievements' }, { key: 'progress', label: 'Personal progress' },
 ];
 type Prefs = { hiddenCards: string[]; showCalories: boolean };
-type Sheet = 'units' | 'diet' | 'dashboard' | 'language' | 'theme' | 'rate' | 'sources' | 'delete' | null;
+type Sheet = 'units' | 'diet' | 'dashboard' | 'sources' | 'delete' | null;
 
 function SettingsInner() {
   const sp = useSearchParams();
@@ -92,11 +92,9 @@ function SettingsInner() {
       </Link>
 
       <SettingsGroup title="App">
-        <SettingsRow icon={<User />} tone="bg-brand-soft text-brand-ink" title="Name & profile" value={`${b.firstName} ${b.lastName}`} onClick={() => go('basic')} />
+        <SettingsRow icon={<User />} tone="bg-brand-soft text-brand-ink" title="Name & profile" value={`${b.firstName} ${b.lastName}`.trim()} onClick={() => go('basic')} />
         <SettingsRow icon={<Ruler />} tone="bg-water-soft text-water" title="Units" value={`${b.weightUnit} · ${b.measurementSystem === 'imperial' ? 'ft/in' : 'cm'} · ${WATER_UNIT_LABEL[b.waterUnit]}`} onClick={() => setSheet('units')} />
         <SettingsRow icon={<Bell />} tone="bg-gold-soft text-[#a77a00]" title="Notifications" onClick={() => go('notifications')} />
-        <SettingsRow icon={<Globe />} tone="bg-subtle text-ink" title="Language" value="English" onClick={() => setSheet('language')} />
-        <SettingsRow icon={<Palette />} tone="bg-score-soft text-score" title="Theme" value="Light" onClick={() => setSheet('theme')} />
         <div id="dashboard" className="scroll-mt-6"><SettingsRow icon={<LayoutGrid />} tone="bg-move-soft text-move" title="Home screen cards" value={prefs.data ? (hidden ? `${CARDS.length - hidden} of ${CARDS.length} shown` : 'All shown') : '…'} onClick={() => setSheet('dashboard')} /></div>
       </SettingsGroup>
 
@@ -131,10 +129,10 @@ function SettingsInner() {
 
       <SettingsGroup title="Support">
         <SettingsRow icon={<MessageSquare />} tone="bg-brand-soft text-brand-ink" title="Send feedback" href="/support" />
-        <SettingsRow icon={<Star />} tone="bg-gold-soft text-[#a77a00]" title="Rate FuelWell" onClick={() => setSheet('rate')} />
         <SettingsRow icon={<Shield />} tone="bg-subtle text-ink" title="Privacy policy" href="/privacy" />
         <SettingsRow icon={<FileText />} tone="bg-subtle text-ink" title="Terms of use" href="/terms" />
         <SettingsRow icon={<Info />} tone="bg-subtle text-ink" title="Nutrition sources" onClick={() => setSheet('sources')} />
+        <SettingsRow icon={<FileText />} tone="bg-subtle text-ink" title="Open-source licences" href="/licenses" />
         <SettingsRow icon={<Info />} tone="bg-subtle text-ink" title="Version" value={VERSION} />
       </SettingsGroup>
 
@@ -146,20 +144,13 @@ function SettingsInner() {
       <UnitsSheet open={sheet === 'units'} onClose={() => setSheet(null)} basic={b} onSave={(v) => saveSection('basic', v, 'Units updated')} />
       <DietSheet open={sheet === 'diet'} onClose={() => setSheet(null)} food={data.food} isMinor={isMinor} onSave={(v) => saveSection('food', v, 'Diet style saved — your targets and meal plan were updated.')} />
       <DashboardSheet open={sheet === 'dashboard'} onClose={() => setSheet(null)} prefs={prefs.data} onSave={savePrefs} />
-      <Modal open={sheet === 'language'} onClose={() => setSheet(null)} title="Language" size="sm">
-        <p className="text-[15px] text-muted">FuelWell is in English for now. More languages are planned — the app follows your device’s date and number format already.</p>
-      </Modal>
-      <Modal open={sheet === 'theme'} onClose={() => setSheet(null)} title="Theme" size="sm">
-        <p className="text-[15px] text-muted">FuelWell uses a light theme. A dark theme isn’t available yet.</p>
-      </Modal>
-      <RateSheet open={sheet === 'rate'} onClose={() => setSheet(null)} name={`${b.firstName} ${b.lastName}`.trim()} email={data.account.email} />
       <Modal open={sheet === 'sources'} onClose={() => setSheet(null)} title="Where the numbers come from">
         <ul className="space-y-3 text-[14px] leading-relaxed text-muted">
           <li><b className="text-ink">Meal plan recipes:</b> calculated from typical USDA FoodData Central values for the listed amounts.</li>
-          <li><b className="text-ink">Barcodes:</b> label data from Open Food Facts, a free crowd-sourced database. Only the barcode number is sent.</li>
+          <li><b className="text-ink">Barcodes:</b> label data from Open Food Facts, a free crowd-sourced database (Open Database License). Only the barcode number is sent. <Link href="/licenses" className="font-medium text-ink underline">Licences</Link></li>
           <li><b className="text-ink">Describe or scan a meal:</b> AI estimates. They’re marked “AI estimate” and you can edit every number.</li>
           <li><b className="text-ink">Numbers you type:</b> marked “Entered by you”.</li>
-          <li><b className="text-ink">Targets:</b> energy from the Mifflin-St Jeor equation and your activity level; under 18 a healthy-growth amount is shown instead of a deficit.</li>
+          <li><b className="text-ink">Targets:</b> energy from the Mifflin-St Jeor equation and your activity level; under 18 no calorie or macro targets are shown.</li>
           <li><b className="text-ink">Calories burned:</b> estimated from MET values for each activity, your weight and minutes.</li>
         </ul>
         <p className="mt-4 rounded-2xl bg-subtle p-3 text-[13px] text-muted">All values are estimates for general wellness, not medical advice. Check with a doctor or registered dietitian for medical nutrition needs.</p>
@@ -289,35 +280,6 @@ function DashboardSheet({ open, onClose, prefs, onSave }: { open: boolean; onClo
   );
 }
 
-function RateSheet({ open, onClose, name, email }: { open: boolean; onClose: () => void; name: string; email: string }) {
-  const [stars, setStars] = useState(0);
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const toast = useToast();
-  useEffect(() => { if (open) { setStars(0); setNote(''); } }, [open]);
-  async function send() {
-    setBusy(true);
-    try {
-      await api('/api/support', { body: { name: name || 'FuelWell user', email, topic: 'feedback', message: `App rating: ${stars}/5${note.trim() ? ` — ${note.trim()}` : ''}`, consent: true } });
-      toast.success('Thanks for rating FuelWell!');
-      onClose();
-    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
-  }
-  return (
-    <Modal open={open} onClose={onClose} title="Rate FuelWell" size="sm"
-      footer={<Button variant="primary" loading={busy} disabled={!stars} onClick={send}>Send rating</Button>}>
-      <div className="flex justify-center gap-2" role="radiogroup" aria-label="Rating">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} onClick={() => setStars(n)} className="p-1 transition active:scale-90">
-            <Star className={cx('h-10 w-10', n <= stars ? 'fill-gold text-gold' : 'text-line-strong')} />
-          </button>
-        ))}
-      </div>
-      <Field label="Anything to add?" optional className="mt-4"><Textarea rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What do you like, or what should be better?" /></Field>
-      <p className="mt-2 text-[12px] text-muted">Sent to the FuelWell team with your name and account email so we can reply.</p>
-    </Modal>
-  );
-}
 
 function DeleteSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const toast = useToast();

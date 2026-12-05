@@ -19,7 +19,8 @@ export const GET = withCtx(async (req, ctx) => {
     if (start > end) start = end;
     if (daysBetween(start, end) > 366) start = addDays(end, -366);
   } else {
-    const r = Math.min(365, Math.max(7, Number(q(req, 'range') ?? 30)));
+    const n = Math.round(Number(q(req, 'range') ?? 30));
+    const r = Math.min(365, Math.max(7, Number.isFinite(n) ? n : 30));
     end = ctx.today;
     start = addDays(end, -(r - 1));
   }

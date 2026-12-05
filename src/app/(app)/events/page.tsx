@@ -6,6 +6,7 @@ import { Badge, Button, Card, Confirm, Empty, ErrorBox, Field, Input, Loading, M
 import { EVENT_TYPES, labelOf } from '@/lib/shared/options';
 import { relativeDay, fmtDate } from '@/lib/shared/dates';
 import { useToast } from '@/components/toast';
+import { ReportButton } from '@/components/report-button';
 
 type Guidance = { tips: string[]; plate: string[]; restrictionNotes: string[]; source: 'ai' | 'rules' };
 type Ev = { id: string; name: string; date: string; type: string; location: string | null; mealSlot: string; expectedFoods: string | null; atRestaurant: boolean; restrictions: string | null; guidance: Guidance | null };
@@ -44,7 +45,7 @@ export default function EventsPage() {
       {e.guidance && (
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <div>
-            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-faint">Tips {e.guidance.source === 'ai' && <Badge tone="score"><Sparkles className="h-3 w-3" />AI</Badge>}</p>
+            <p className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-faint">Tips {e.guidance.source === 'ai' && <><Badge tone="score"><Sparkles className="h-3 w-3" />AI</Badge><ReportButton kind="event_tips" refId={e.id} excerpt={[...e.guidance.tips, ...e.guidance.plate, ...e.guidance.restrictionNotes].join('\n').slice(0, 2000)} className="normal-case tracking-normal" /></>}</p>
             <ul className="space-y-1.5 text-sm">{e.guidance.tips.map((t) => <li key={t} className="flex gap-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" />{t}</li>)}</ul>
           </div>
           <div>

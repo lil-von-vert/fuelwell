@@ -1,4 +1,6 @@
-# Samsung Galaxy Store submission package (draft)
+# Android store submission packages: Samsung Galaxy Store and Google Play (draft)
+
+Google Play is the primary Android store (it covers Samsung phones). Its listing is in the "Google Play listing" section at the end. The Galaxy Store sections below are kept in case the Galaxy Store is still wanted.
 
 Status: DRAFT. Fields marked **[confirm]** need the account owner's decision or a check in Seller Portal. Nothing here has been submitted.
 
@@ -64,3 +66,35 @@ Health numbers are labelled as estimates; the app says it is not medical advice.
 | Test account provided | NEEDS INFORMATION |
 | Privacy policy in the app and in Seller Portal | IN PROGRESS (updated policy live since 2026-11-27; add the URL in Seller Portal) |
 | `debuggable=false` | NOT STARTED (check the release build's manifest) |
+
+## Google Play listing (draft, added 2026-12-04)
+
+Status: DRAFT. Nothing submitted. Specs from https://support.google.com/googleplay/android-developer/answer/9866151.
+
+| Field | Draft | Limit / note |
+|---|---|---|
+| App name | FuelWell: Meals & Fitness **[confirm]** | 30 characters |
+| Short description | Meal plans, food log, water and workouts that fit your day. | 80 characters (this is 59) |
+| Category | Health & Fitness | |
+| Contact email | [operator's contact email] **[confirm]** | Shown publicly |
+| Privacy policy URL | https://fuelwell-lilac.vercel.app/privacy | |
+| Account deletion URL (Data safety) | https://fuelwell-lilac.vercel.app/delete-account | Must be deployed first (307 on 2026-12-04) |
+| Ads | No ads | |
+| Price | Free, no in-app purchases | |
+| App icon | 512 × 512, 32-bit PNG, ≤ 1024 KB | |
+| Feature graphic | 1024 × 500 (required) | No child-appealing art (audience is 13+) |
+| Phone screenshots | 2–8, 9:16, e.g. 1080 × 1920, real app only | Home, Log food, Scanner result, Meal plan, Water, Weekly Review |
+
+**Full description:** use the Apple text (`04-listing-apple.md`), with "scan a barcode" allowed on Android once checked on a device. It must keep the last paragraph: general wellness information, not medical advice, not a medical device, estimates only, talk to a doctor (Google health content policy: https://support.google.com/googleplay/android-developer/answer/13996367). No "for kids" wording.
+
+**Health apps declaration** (Play Console → App content; https://support.google.com/googleplay/android-developer/answer/14738291): Activity and Fitness; Nutrition and Weight Management. Not: Medical, Health research, Health Connect (not used), Clinical.
+
+**Target audience:** 13–15, 16–17, 18+. Not designed for children under 13. Teen rules: no risky challenges (FuelWell challenges are water/activity/vegetable habits), no addictive mechanics, no purchases.
+
+**Content rating (IARC):** no violence, sexual content, profanity, drugs, gambling; no user-to-user communication; no location sharing; no purchases. Mention the private AI assistant if asked.
+
+**AI-generated content** (https://support.google.com/googleplay/android-developer/answer/13985936): every AI output has an in-app "Report" link (assistant, scan, meal ideas and AI meals in the plan, nutrition strategy, Weekly Review, event tips). Someone must read `ContentReport` rows regularly (human process).
+
+**Data safety:** answers in `03-data-inventory.md` → "Google Play Data safety answers".
+
+**App access (reviewer login):** same demo account and steps as the Apple reviewer notes. [demo account not created yet — needs the owner's OK]

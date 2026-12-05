@@ -5,6 +5,7 @@ export const metadata = { title: 'Cookie Policy' };
 const ROWS = [
   { name: 'fw_session', purpose: 'Keeps you signed in. Holds a random session ID — no personal details.', length: 'Until you sign out or close the browser; 30 days if you chose “Keep me signed in”.' },
   { name: 'fw_fitbit_oauth', purpose: 'Protects the Fitbit connection step from tampering. Only set if you connect Fitbit.', length: '10 minutes' },
+  { name: 'fw_age_gate', purpose: 'Set only if a birth date under 13 is entered at sign-up, so sign-up stays blocked on this device. Holds only the date sign-up becomes possible (the app also keeps it in local storage).', length: 'Until that date (at most 13 years)' },
   { name: 'fw_cookie_notice', purpose: 'Remembers that you’ve seen the cookie notice, so it doesn’t keep appearing.', length: '1 year' },
 ];
 

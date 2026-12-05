@@ -19,6 +19,11 @@
             android:screenOrientation="portrait"
             android:exported="true">
 
+            <!-- Android 16 (target 36) ignores the portrait lock on screens >= 600dp. Until the layout is tested on
+                 tablets/foldables, keep the old behaviour (compatibility mode). Temporary: ignored once targeting API 37.
+                 Source: https://developer.android.com/about/versions/16/behavior-changes-16 ("Opt out temporarily"). -->
+            <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
+
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

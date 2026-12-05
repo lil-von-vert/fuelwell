@@ -8,9 +8,8 @@ import { weeklyRate } from '../shared/weight';
 //  • Fat: 25–35% of energy (Dietary Guidelines AMDR 20–35%)
 //  • Fiber: 14 g per 1,000 kcal (Dietary Guidelines for Americans)
 //  • Hydration: National Academies adequate intakes (beverage portion ≈ 80% of total water)
-//  • Teens (13–17): estimated energy requirement for healthy growth (Dietary Reference Intakes, 2005)
-// Minors never receive deficits, weight-loss goals or fasting. They see what they eat next to an amount
-// for healthy growth (see recommendedIntake), which is never below their estimated needs.
+// Minors (13-17) never receive calorie or macro targets, deficits, weight-loss goals or fasting.
+// They log food and see the estimated calories and nutrients of what they eat, with no daily target.
 
 export type Targets = {
   showNumbers: boolean;
@@ -189,57 +188,14 @@ export function computeTargets(ctx: UserCtx): Targets {
   };
 }
 
-/** The daily amounts shown on Home next to what was eaten. */
+/** The daily amounts shown on Home next to what was eaten. Adults only: under 18 there is no calorie or macro target. */
 export type Recommended = { kcal: number; protein: number; carbs: number; fat: number; fiber: number; growth: boolean };
 
 export function recommendedIntake(ctx: UserCtx): Recommended | null {
-  if (ctx.isMinor) return teenIntake(ctx);
+  // Owner rule: users aged 13-17 get no daily calorie targets. They still see the calories of the food they log.
+  if (ctx.isMinor) return null;
   const t = computeTargets(ctx);
   return t.energy && t.macros ? { kcal: t.energy.target, protein: t.macros.proteinG, carbs: t.macros.carbsG, fat: t.macros.fatG, fiber: t.macros.fiberG, growth: false } : null;
-}
-
-// DRI physical-activity coefficients for ages 9–18: sedentary, low active, active, very active.
-const TEEN_PA = { male: [1.0, 1.13, 1.26, 1.42], female: [1.0, 1.16, 1.31, 1.56] };
-// The app's activity answers mapped onto those levels (the Dietary Guidelines' "moderately active" ≈ "low active").
-const TEEN_LEVEL: Record<string, number> = { sedentary: 0, light: 0.5, moderate: 1, active: 2, very_active: 3 };
-// Dietary Guidelines for Americans estimated calorie needs (sedentary, moderately active, active) by age.
-const DGA: Record<'male' | 'female', Record<number, [number, number, number]>> = {
-  male: { 13: [2000, 2200, 2600], 14: [2000, 2400, 2800], 15: [2200, 2600, 3000], 16: [2400, 2800, 3200], 17: [2400, 2800, 3200] },
-  female: { 13: [1600, 2000, 2200], 14: [1800, 2000, 2400], 15: [1800, 2000, 2400], 16: [1800, 2000, 2400], 17: [1800, 2000, 2400] },
-};
-
-/** Energy for healthy growth (maintenance plus growth — never a deficit) with balanced macros. */
-function teenIntake(ctx: UserCtx): Recommended {
-  const age = Math.min(17, Math.max(13, ctx.age));
-  const level = TEEN_LEVEL[ctx.activityLevel] ?? 1.5;
-  const sexes: ('male' | 'female')[] = ctx.gender === 'male' ? ['male'] : ctx.gender === 'female' ? ['female'] : ['male', 'female'];
-  const avg = (f: (s: 'male' | 'female') => number) => sexes.reduce((s, x) => s + f(x), 0) / sexes.length;
-
-  let kcal: number;
-  if (ctx.weightKg && ctx.heightCm) {
-    const h = ctx.heightCm / 100;
-    // The equations are for healthy-weight teens, so body weight is capped at a BMI of 23 (keeps the amount realistic).
-    const w = Math.min(ctx.weightKg, 23 * h * h);
-    const pa = (s: 'male' | 'female') => {
-      const c = TEEN_PA[s];
-      const lo = Math.floor(level);
-      const hi = Math.ceil(level);
-      return c[lo] + (c[hi] - c[lo]) * (level - lo);
-    };
-    kcal = avg((s) => (s === 'male' ? 88.5 - 61.9 * age + pa(s) * (26.7 * w + 903 * h) + 25 : 135.3 - 30.8 * age + pa(s) * (10 * w + 934 * h) + 25));
-  } else {
-    const col = level <= 0 ? 0 : level <= 1 ? 1 : 2;
-    kcal = avg((s) => DGA[s][age][col]);
-  }
-  kcal = Math.round(Math.min(4000, Math.max(1600, kcal)) / 10) * 10;
-
-  const training = (ctx.exerciseDays ?? 0) >= 3;
-  let protein = ctx.weightKg ? Math.round(ctx.weightKg * (training ? 1.3 : 1.0)) : Math.round((kcal * 0.15) / 4);
-  protein = Math.min(protein, Math.round((kcal * 0.25) / 4));
-  const fat = Math.round((kcal * 0.3) / 9);
-  const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
-  const fiber = Math.round((kcal / 1000) * 14);
-  return { kcal, protein, carbs, fat, fiber, growth: true };
 }
 
 /** Hydration goal for a specific day, adding fluid for planned training. */

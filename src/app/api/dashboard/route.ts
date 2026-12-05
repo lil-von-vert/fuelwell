@@ -40,7 +40,7 @@ export const GET = withCtx(async (_req, ctx) => {
   const nextEvent = await db.specialEvent.findFirst({ where: { userId: ctx.userId, date: { gte: ctx.today } }, orderBy: { date: 'asc' } });
 
   // Today's intake next to the recommended daily amount worked out from the sign-up answers.
-  // Adults: their personal targets. Teens: an amount for healthy growth (never a deficit).
+  // Adults: their personal targets. Under 18: no target (recommendedIntake returns null).
   const todayItems = data.entries.filter((e) => e.date === ctx.today).flatMap((e) => e.items);
   const sum = (k: 'calories' | 'protein' | 'carbs' | 'fat' | 'fiber') => Math.round(todayItems.reduce((s, i) => s + (i[k] ?? 0), 0));
   const rec = recommendedIntake(ctx);

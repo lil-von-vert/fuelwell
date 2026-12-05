@@ -4,6 +4,7 @@ import { Flag } from 'lucide-react';
 import { api } from '@/lib/client';
 import { Button, Field, Modal, Textarea, cx } from './ui';
 import { useToast } from './toast';
+import type { ReportKind } from '@/lib/shared/options';
 
 const REASONS = [
   { value: 'wrong', label: 'It’s wrong or inaccurate' },
@@ -14,7 +15,7 @@ const REASONS = [
 ];
 
 /** "Report" link for AI-generated content. */
-export function ReportButton({ kind, refId, excerpt, className }: { kind: 'assistant' | 'scan' | 'meal' | 'other'; refId?: string; excerpt?: string; className?: string }) {
+export function ReportButton({ kind, refId, excerpt, className }: { kind: ReportKind; refId?: string; excerpt?: string; className?: string }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('wrong');

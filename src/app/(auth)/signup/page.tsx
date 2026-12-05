@@ -1,10 +1,17 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { api, go, IS_NATIVE } from '@/lib/client';
+import { api, ApiError, go, IS_NATIVE } from '@/lib/client';
 import { Button, ErrorBox, Field, Input, PasswordInput } from '@/components/ui';
 import { PasswordRules, passwordOk } from '@/components/password-rules';
-import { ageOn } from '@/lib/shared/dates';
+import { ageGateUntil, ageOn } from '@/lib/shared/dates';
+
+// Neutral age screen (COPPA): the minimum age isn't shown before the birth date is entered, and after an under-13
+// attempt sign-up stays blocked on this device until that date turns 13 (the server also keeps a cookie).
+const AGE_GATE_KEY = 'fw_age_gate';
+function readAgeGate(today: string) {
+  try { const v = localStorage.getItem(AGE_GATE_KEY); return !!v && today < v; } catch { return false; }
+}
 
 export default function SignupPage() {
   const [f, setF] = useState({ firstName: '', lastName: '', username: '', email: '', password: '', confirmPassword: '', dateOfBirth: '' });
@@ -15,7 +22,10 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [userAvail, setUserAvail] = useState<boolean | null>(null);
+  const [blocked, setBlocked] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+
+  useEffect(() => { setBlocked(readAgeGate(new Date().toISOString().slice(0, 10))); }, []);
 
   useEffect(() => {
     setUserAvail(null);
@@ -35,7 +45,10 @@ export default function SignupPage() {
     setError(null);
     if (!passwordOk(f.password)) return setError('Please choose a stronger password.');
     if (mismatch) return setError(mismatch);
-    if (age !== null && age < 13) return setError('You must be at least 13 years old to use FuelWell.');
+    if (age !== null && age < 13 && f.dateOfBirth <= today) {
+      try { localStorage.setItem(AGE_GATE_KEY, ageGateUntil(f.dateOfBirth)); } catch { /* storage unavailable: the server cookie still applies */ }
+      return setBlocked(true);
+    }
     if (!agree) return setError('Please agree to the Terms of Service and Privacy Policy to continue.');
     if (!healthConsent) return setError('Please give consent for your health details to be used for your plan.');
     if (teen && !guardian) return setError('Please confirm a parent or guardian has agreed.');
@@ -45,9 +58,20 @@ export default function SignupPage() {
       await api('/api/auth/signup', { body: { ...f, timezone, remember, acceptTerms: agree, healthConsent, guardianConsent: teen ? guardian : undefined } });
       go('/onboarding', { replace: true });
     } catch (err) {
-      setError((err as Error).message);
+      if (err instanceof ApiError && err.code === 'age_gate') setBlocked(true);
+      else setError((err as Error).message);
       setLoading(false);
     }
+  }
+
+  if (blocked) {
+    return (
+      <div className="card card-pad sm:p-8">
+        <h1 className="text-2xl font-semibold tracking-tight">Sorry, we can’t create an account for you</h1>
+        <p className="mt-2 text-sm text-muted">Based on the information you gave, you can’t use FuelWell right now.</p>
+        <Link href="/" className="btn btn-secondary mt-6 w-full">Back to home</Link>
+      </div>
+    );
   }
 
   return (
@@ -58,13 +82,13 @@ export default function SignupPage() {
         {error && <ErrorBox message={error} />}
         <div className="grid grid-cols-2 gap-3">
           <Field label="First name"><Input autoComplete="given-name" value={f.firstName} onChange={set('firstName')} required maxLength={50} /></Field>
-          <Field label="Last name"><Input autoComplete="family-name" value={f.lastName} onChange={set('lastName')} required maxLength={50} /></Field>
+          <Field label="Last name" optional><Input autoComplete="family-name" value={f.lastName} onChange={set('lastName')} maxLength={50} /></Field>
         </div>
         <Field label="Username" error={usernameErr} hint={userAvail ? '✓ Available' : 'Letters, numbers, dots and underscores'}>
           <Input autoComplete="username" value={f.username} onChange={set('username')} required minLength={3} maxLength={30} />
         </Field>
         <Field label="Email"><Input type="email" autoComplete="email" value={f.email} onChange={set('email')} required /></Field>
-        <Field label="Date of birth" hint="FuelWell is for people aged 13 and over. Your age keeps guidance appropriate." error={age !== null && age < 13 ? 'Sorry — you must be at least 13 to use FuelWell.' : null}>
+        <Field label="Date of birth" hint="Used to keep guidance right for your age.">
           <Input type="date" value={f.dateOfBirth} onChange={set('dateOfBirth')} required max={today} min="1900-01-01" />
         </Field>
         <Field label="Password">

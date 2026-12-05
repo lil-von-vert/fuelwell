@@ -1,44 +1,162 @@
-# Store readiness report — 2026-11-27 (blockers updated 2026-12-04 for Google Play)
+# Store readiness report — 2026-12-05
 
-## Verdict: NOT READY
+## Verdict: NOT READY FOR SUBMISSION
 
-FuelWell now has real iOS and Android app projects with every screen built in, plus the main privacy fixes. The website changes the apps depend on are live (deployed 2026-11-27). The Android app compiles on GitHub; the iOS app hasn't been compiled, and neither app has been installed or tested on a phone yet. Several required items need an adult account owner. Nothing has been submitted to either store.
+The code is in much better shape and every automated check passes, but mandatory store requirements still need
+people, accounts and devices: adult-owned developer accounts, Google's 14-day closed test, an iOS build, real-device
+testing, a deploy, an email sender and a reviewer demo account. Nothing has been submitted, so neither store has
+approved anything.
 
-## Blockers (must be done before submitting)
+Restore point: git tag `checkpoint-before-six-agents` (commit 9a0dbf4). All changes since then are **uncommitted and
+not deployed**: 33 files changed (+241/−145), plus new `src/app/consumer-health-data/`, `src/app/licenses/` and
+`scripts/test-age-rules.mjs`.
 
-| # | Blocker | Who | Tracker |
+## How the work was done
+
+| Role | Who did it | Output |
+|---|---|---|
+| 1 Research | Subagent | 29 requirements (R1–R15 code, R16–R29 human), sources cited |
+| 2 Implementation | Subagent | R1–R5, R8–R15 done; R6/R7 deferred (native code, can't build here) |
+| 3 Evaluation | Subagent | APPROVED WITH CONDITIONS; found the teen calorie-target bug |
+| 4 Audit, 5 Testing, 6 Fixes | **Orchestrator, not separate subagents** | The 5-hour usage limit refused new subagents; the owner chose to continue in the main session |
+
+## Age rules (owner's rule: 13+ only)
+
+| Rule | Result | How checked |
+|---|---|---|
+| Under 13 can't sign up (10-year-old, turns 13 tomorrow) | PASS (403) | API test |
+| Same device retries as an adult after an under-13 attempt | PASS (blocked, 403) | API test |
+| Turns 13 today can sign up | PASS | API test |
+| Future date, Feb 30, Apr 31, Feb 29 in a non-leap year rejected (signup and Settings) | PASS (400) | API + browser test |
+| Teen changes birth date to 25, to exactly 18, or to 30 via the onboarding save | PASS (403 `age_locked`) | API test |
+| Teen changes to another under-18 date | PASS (200) | API test |
+| Teen gets no daily calorie or macro target: Home, plan summary, strategy, Stats, meals, reports, progress, challenges, workouts, `/api/me`, `/api/profile` | PASS (`goal: null`, no target fields) | API test + Home and Stats checked in the browser at 375 px |
+| Teen "lose weight" goal is not stored (so it can't switch on at 18) | PASS (stored as `none`); 0 minors with a stored goal in the local database | API test + database query |
+| Teen fasting blocked | PASS (403) | API test |
+| Teen can log food and sees that food's calories | PASS | API test |
+| All 7 AI features send the "minor: no targets, no weight loss, no fasting" instruction | Code check only | No AI key locally, so real AI answers are **untested** |
+| Teen deletes the account and signs up again as an adult | **Possible** (200) | Only store age signals (R6/R7) can stop this |
+
+## Fixes made in this round (all verified)
+
+| # | Severity | Fix | Proof |
 |---|---|---|---|
-| 1 | Developer accounts in an adult's name: Apple Developer Program ($99/year); Google Play Console ($25 one-time); Samsung commercial seller status (business details + bank info, required even for free apps) | Parent or guardian | A21, G1, S1 |
-| 1b | Google Play closed test: 12 testers opted in for 14 days in a row before the app can go public (new personal accounts) | You (find testers), me (set up the test track) | G2 |
-| 2 | Password reset emails don't send on the live site (no email provider). Reviewers test "Forgot password". | You choose: buy a domain and use Resend, or another sender; I set it up | A3, X6 |
-| 3 | Build and test on real devices: Android APK from GitHub Actions on a Galaxy phone (or Samsung Remote Test Lab); iOS on a Mac with Xcode 26 + iPhone/TestFlight | You + me | A1, A24–A26, S2–S6, S16 |
-| 4 | Demo account for reviewers on the live site | Your OK to create it | A4, S8 |
-| 5 | Texas age-assurance law: Apple Declared Age Range and Samsung Get Age Signals (needs native plugins; Apple's needs Xcode 26.2+) | Me, after a Mac/CI build works | A13, S13 |
-| 6 | Decisions: app name (store title must match the name under the icon), bundle ID `com.fuelwellapp.app` (permanent), seller name vs the operator named in the policies | You (+ parent) | A22, A23, S6, H5, H6 |
-| 7 | Legal name and contact email for the app build (GitHub variables `NEXT_PUBLIC_LEGAL_NAME`, `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_LEGAL_COUNTRY`), same as on Vercel | You (values), me (setup) | S7, S9 |
-| 8 | Brute-force protection that works on serverless: built and tested locally 2026-12-04, needs a deploy | Me, after your OK | X5 |
-| 9 | Upload key for signing release builds (one key for Google Play and Galaxy Store), saved as GitHub secrets and backed up | You (keep the backup), me (create it) | G3, S2 |
+| F1 | HIGH | Teens no longer get a daily calorie/macro target (`recommendedIntake` returns null for minors, `src/lib/nutrition/targets.ts`) | API tests; teen Home shows "Calories eaten" with no target |
+| F2 | HIGH | Teen lose/gain weight goals are never stored (`src/lib/profile.ts`) | API test + database query |
+| F3 | MEDIUM | Impossible dates (Feb 30) rejected at signup and in Settings (`isRealDate`, `src/lib/shared/dates.ts`) | 400 on 4 bad dates; real leap day accepted |
+| F4 | MEDIUM | Stats no longer breaks when `range` isn't a number (`src/app/api/stats/route.ts`) | 200 instead of an error |
+| F5 | MEDIUM | Onboarding Continue stays in the same place on every step, so a tap can't land on Skip | Continue measured 67 px from the bottom on both kinds of step |
+| F6 | LOW | Removed the dead-end Language and Theme settings and the duplicate "Rate FuelWell" | Settings checked in the browser |
+| F7 | LOW | "a optimal pace" → "an optimal pace"; Privacy, Terms and Settings text now say teens get no calorie targets | Code check |
 
-## Done and checked
+Agent 2's earlier fixes (age lock, report buttons on all AI output, neutral age screen, per-IP sign-in limit,
+privacy fixes, licences page, Washington health-data page, report-only CSP, Android 16 large-screen opt-out, arm64,
+optional last name, onboarding double-submit) passed its 31 checks and are covered again by the tests above.
 
-- AI features need explicit permission, enforced on the server; sheet, switch and fallbacks tested (A9, X8).
-- No unavailable features shown (A6); developer-only messages removed from the screens.
-- Privacy policy, delete-account text and refund page updated (A7, M3, M8). Account deletion tested (A8).
-- Screen-reader labels on switches and reminder times.
-- Phone app: bundled screens (build + browser check), native networking, reminders as local notifications, share-sheet export, back key, safe areas, icons, splash, Android permissions (camera; no exact alarms; no backups of the session), iOS permission texts, privacy manifest, iPhone portrait.
-- Bundle safety check: no API code or secrets in the app files (X1).
-- Store listings and reviewer notes drafted (`04-listing-apple.md`, `05-listing-samsung.md`).
-- Website deployed 2026-11-27: AI permission, updated privacy policy, phone-reminder schedule, the `/api/me` setup flag, icons and offline page. Database columns added; live pages and new routes answer; no server errors in the first hour.
+## Test results
 
-## Not verified
+- `scripts/test-age-rules.mjs` against the local dev server: **83 passed, 0 failed** (age rules, adult features,
+  cross-account access, signed-out access on 21 API routes, 11 public pages returning 200).
+- Cross-account: adult can't edit or delete a teen's food entry (404); the teen's entry is unchanged.
+- Adults keep everything: calorie target 2,350 kcal on Home, Stats, strategy and plan summary; weight goal; fasting; birth-date edits.
+- Type-check: exit 0. There is no lint setup and no other test suite in the project.
+- Visual (browser at 375×812): teen Home, Settings and Stats have no sideways scrolling and nothing missing.
 
-- iOS compile (no Mac here): run `.github/workflows/ios.yml` by hand on GitHub. Android compiles: debug APK built on GitHub 2026-11-27, not yet installed on a phone.
-- Sign-in through native networking (CapacitorHttp + CapacitorCookies) against the live API: needs a device.
-- Reminder timing, notification taps, share sheet, camera prompts: need a device.
+## Untested
 
-## Next steps in order
+- AI answers (no API key locally): scan, assistant, meal ideas, strategy, weekly review, event tips.
+- The Android and iOS apps: no Android SDK or Xcode here, and no real phone or tablet.
+- Production: none of this is deployed; live `/delete-account` still redirects to login.
+- Speed: only seen in dev mode, which is slow on first load; not measured in production.
+- Password reset email: there is no email sender in production.
 
-1. You: install the test APK on an Android phone (or Remote Test Lab) and try the main flows; I fix what breaks.
-2. Parent: create the Apple and Samsung developer accounts. You: pick the app name and email sender.
-3. Me: email sender, demo account, database rate limits, age-signal plugins, then the iOS build on a Mac (or a signed CI setup).
-4. Screenshots from the real apps, fill in the listings, submit to Samsung first (no Mac needed), then Apple.
+## Remaining bugs and weaknesses
+
+| Severity | Issue |
+|---|---|
+| MEDIUM | A teen can delete their account and sign up again as an adult. Fix: store age signals (R6/R7), which need a Mac and device builds. |
+| MEDIUM | Home has about 10 cards and More about 20 sections. That's busier than the simple UI the owner wants, and trimming it is the owner's product call. |
+| LOW | The quick-add + button covers the last row on long pages (Settings). |
+| LOW | Per-IP limits trust `x-forwarded-for`. Vercel sets this header itself; anywhere else it could be faked. |
+| LOW | CSP is report-only; switch to enforcing after checking the live site's console. |
+
+## Security and performance
+
+- **Security:**
+  - Sessions use httpOnly, Secure (in production), SameSite=Lax cookies.
+  - All 21 tested private API routes return 401 when signed out.
+  - Records are scoped to their owner (cross-account test passed).
+  - Sign-in, signup, forgot-password, support and report have rate limits stored in the database.
+  - Under-18 rules are enforced on the server, not only in the screens.
+  - Bundle check from earlier: no secrets in the app files.
+- **Performance:** not measured in production. Nothing slow was seen beyond dev-mode compiling.
+
+## Apple App Store
+
+- **Done:**
+  - Account deletion in the app.
+  - Privacy policy and data inventory.
+  - Permission to send data to AI (5.1.2(i)).
+  - Report button on every AI answer.
+  - Privacy manifest.
+  - Under-18 protections.
+  - Reviewer notes drafted.
+- **Remaining (mandatory):**
+  - Apple Developer account owned by a parent ($99/yr).
+  - Mac or macOS CI with Xcode 26.2+, then the build, signing and TestFlight.
+  - iPhone testing.
+  - Age-rating questionnaire and App Privacy answers.
+  - Screenshots.
+  - Reviewer demo account.
+  - Working password-reset email.
+  - Deploy of the website changes.
+  - Declared Age Range (Texas).
+- **Risk:** guideline 4.2 (web-based apps) — needs real-device proof that it feels like an app.
+
+## Google Play
+
+- **Done:**
+  - Targets Android 16.
+  - Signed AAB build in CI (not run yet).
+  - Account deletion in the app.
+  - Web deletion page (built, not deployed).
+  - Report button on every AI answer.
+  - Health and teen protections.
+  - Draft listing and Data safety inventory.
+- **Remaining (mandatory):**
+  - Play Console account owned by a parent ($25, age 18+).
+  - 12 testers opted in for 14 days in a row.
+  - Upload key saved as GitHub secrets and backed up.
+  - Deploy so `/delete-account` works live.
+  - Data safety form, Health apps declaration, content rating, target audience (13+).
+  - Screenshots.
+  - Reviewer login.
+  - Play Age Signals.
+  - Device testing.
+
+## Human requirements
+
+1. A parent opens the Google Play ($25) and Apple ($99/yr) developer accounts.
+2. Line up 12+ testers for 14 days.
+3. Approve a deploy of these changes.
+4. Pick an email sender (needs a domain, about $7 for the first year).
+5. Approve a reviewer demo account.
+6. Get a Mac or macOS CI for iOS.
+7. Test on real phones.
+8. Get a legal review of the Washington health-data page and the Texas age rules.
+9. Decide whether to simplify Home.
+
+## Scores (out of 10)
+
+| Category | Score | Why |
+|---|---|---|
+| Functionality | 7.5 | Core flows pass; AI untested locally |
+| User experience | 6.5 | Dead ends removed, onboarding fixed; Home still busy |
+| Design | 7 | Clean and consistent |
+| Mobile compatibility | 6 | Fine at 375 px in a browser; no real device |
+| Security | 7.5 | Server-side checks, limits, owner-scoped records |
+| Performance | 6 | Not measured in production |
+| Accessibility | 6 | Labels on main controls; no screen-reader test |
+| Apple readiness | 3 | Account, build, device and demo account missing |
+| Google Play readiness | 3.5 | Account, 14-day test and deploy missing |
+| Overall product quality | 7 | Solid and safe for teens; needs device proof |

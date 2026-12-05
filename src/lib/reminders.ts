@@ -42,7 +42,8 @@ export async function syncReminders(ctx: UserCtx) {
   const existing = await db.reminder.findMany({ where: { userId: ctx.userId } });
   for (const d of defs) {
     const cur = existing.find((r) => r.key === d.key);
-    if (!cur) await db.reminder.create({ data: { userId: ctx.userId, key: d.key, category: d.category, label: d.label, time: d.time, days: JSON.stringify(d.days), enabled: d.enabled, auto: true } });
+    // upsert with an empty update: safe if two requests create the same reminder at once.
+    if (!cur) await db.reminder.upsert({ where: { userId_key: { userId: ctx.userId, key: d.key } }, update: {}, create: { userId: ctx.userId, key: d.key, category: d.category, label: d.label, time: d.time, days: JSON.stringify(d.days), enabled: d.enabled, auto: true } });
     else if (cur.auto) await db.reminder.update({ where: { id: cur.id }, data: { time: d.time, days: JSON.stringify(d.days), label: d.label } });
   }
 }

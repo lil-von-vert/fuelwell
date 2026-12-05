@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Check, Clock, Heart, RefreshCw, Sparkles, Plus, Trash2, Search } from 'lucide-react';
 import { api, changed } from '@/lib/client';
 import { Button, Empty, ErrorBox, Field, Input, Modal, Notice, Segmented, Select, Spinner, Switch, Textarea, cx } from './ui';
-import { MealTile, NutritionRow, RecipeDetails, type Meal, type PlanItem } from './meal-card';
+import { MealTile, NutritionRow, RecipeDetails, mealExcerpt, type Meal, type PlanItem } from './meal-card';
+import { ReportButton } from './report-button';
 import { useToast } from './toast';
 import { SLOT_LABEL } from './widgets';
 import { fmtDate } from '@/lib/shared/dates';
@@ -91,6 +92,7 @@ export function ReplaceModal({ item, date, isMinor, aiConfigured, onClose, onDon
         {!ai && <Button size="sm" variant="secondary" loading={busy === `next${i}`} onClick={() => another(i)}><RefreshCw className="h-3.5 w-3.5" />Another option</Button>}
         <Button size="sm" variant="ghost" onClick={() => favorite(m)}><Heart className="h-3.5 w-3.5" />Save</Button>
         <Button size="sm" variant="ghost" onClick={() => setOpen(open === i + (ai ? 100 : 0) ? null : i + (ai ? 100 : 0))}>{open === i + (ai ? 100 : 0) ? 'Hide recipe' : 'View recipe'}</Button>
+        {ai && <ReportButton kind="meal" excerpt={mealExcerpt(m)} className="self-center" />}
       </div>
     </div>
   );

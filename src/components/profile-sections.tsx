@@ -52,7 +52,7 @@ export function BasicSection({ value: v, onChange }: P<'basic'>) {
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3">
         <Field label="First name"><Input value={v.firstName} onChange={(e) => set({ firstName: e.target.value })} /></Field>
-        <Field label="Last name"><Input value={v.lastName} onChange={(e) => set({ lastName: e.target.value })} /></Field>
+        <Field label="Last name" optional><Input value={v.lastName} onChange={(e) => set({ lastName: e.target.value })} /></Field>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Date of birth" hint={age !== null ? `Age ${age}` : undefined}><Input type="date" value={v.dateOfBirth} max={new Date().toISOString().slice(0, 10)} onChange={(e) => set({ dateOfBirth: e.target.value })} /></Field>
@@ -341,7 +341,7 @@ export function ScheduleSection({ value: v, onChange }: P<'schedule'>) {
 /** Per-section validation (returns an error message or null). */
 export function validateSection(section: string, d: ProfileData): string | null {
   if (section === 'basic') {
-    if (!d.basic.firstName.trim() || !d.basic.lastName.trim()) return 'Please enter your first and last name.';
+    if (!d.basic.firstName.trim()) return 'Please enter your first name.';
     if (!d.basic.dateOfBirth) return 'Please enter your date of birth.';
     const age = ageOn(d.basic.dateOfBirth, new Date().toISOString().slice(0, 10));
     if (age < 13 || age > 120) return 'Please enter a valid date of birth (13 or older).';

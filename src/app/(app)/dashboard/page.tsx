@@ -157,7 +157,7 @@ function NutritionCard({ d }: { d: Dash }) {
           </div>
         ))}
       </div>
-      {!goal && <Link href="/settings" className="mt-3 block text-[13px] text-muted underline-offset-2 hover:underline">Add your height and weight to see your recommended amounts</Link>}
+      {!goal && !d.isMinor && <Link href="/settings" className="mt-3 block text-[13px] text-muted underline-offset-2 hover:underline">Add your height and weight to see your recommended amounts</Link>}
 
       <div className="mt-5 border-t border-line pt-4">
         <p className="text-[15px] font-semibold">Food diary</p>

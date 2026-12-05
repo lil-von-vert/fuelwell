@@ -8,6 +8,7 @@ import { BarSeries, C, LineSeries } from '@/components/charts';
 import { addDays, fmtDate, DAY_SHORT } from '@/lib/shared/dates';
 import { fmtWater, mlTo, type WaterUnit } from '@/lib/shared/units';
 import { useToast } from '@/components/toast';
+import { ReportButton } from '@/components/report-button';
 
 type RD = {
   weekStart: string; weekEnd: string; daysCovered: number; isMinor: boolean;
@@ -68,7 +69,8 @@ function ReportsInner() {
                   <p className="text-xs font-semibold uppercase tracking-wide text-brand">Week of {fmtDate(d.weekStart)} – {fmtDate(d.weekEnd)}</p>
                   <p className="mt-2 max-w-2xl text-lg font-medium leading-relaxed">{r.ai.motivation}</p>
                 </div>
-                <div className="flex gap-2">{!r.final && <Badge tone="warn">In progress · {d.daysCovered}/7 days</Badge>}<Badge tone={r.aiGenerated ? 'score' : 'neutral'}>{r.aiGenerated ? <><Sparkles className="h-3 w-3" />AI review</> : 'Summary'}</Badge></div>
+                <div className="flex gap-2">{!r.final && <Badge tone="warn">In progress · {d.daysCovered}/7 days</Badge>}<Badge tone={r.aiGenerated ? 'score' : 'neutral'}>{r.aiGenerated ? <><Sparkles className="h-3 w-3" />AI review</> : 'Summary'}</Badge>
+                  {r.aiGenerated && <ReportButton kind="weekly_review" refId={r.weekStart} excerpt={[r.ai.motivation, ...r.ai.positives, ...r.ai.improvements, ...r.ai.suggestions].join('\n').slice(0, 2000)} />}</div>
               </div>
             </Card>
 
