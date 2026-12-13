@@ -4,21 +4,27 @@
 import Link from 'next/link';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronRight, LoaderCircle } from 'lucide-react';
-import { cx } from './ui';
+import { cx, useDisabledReason } from './ui';
 
 // ───────────────────────── Buttons & progress ─────────────────────────
 
 /** Large black pill with a small white arrow — the main "next" action. */
-export function PillButton({ children, onClick, disabled, loading, type = 'button', className, arrow = true }: {
-  children: React.ReactNode; onClick?: () => void; disabled?: boolean; loading?: boolean; type?: 'button' | 'submit'; className?: string; arrow?: boolean;
+export function PillButton({ children, onClick, disabled, disabledReason, loading, type = 'button', className, arrow = true }: {
+  children: React.ReactNode; onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void; disabled?: boolean;
+  /** With `disabled`: why it can't be pressed yet; a tap shows it instead of doing nothing. */
+  disabledReason?: string | null;
+  loading?: boolean; type?: 'button' | 'submit'; className?: string; arrow?: boolean;
 }) {
+  const why = useDisabledReason(!!disabled && !loading, disabledReason);
   return (
-    <button type={type} onClick={onClick} disabled={disabled || loading}
-      className={cx('relative flex h-[60px] w-full items-center justify-center rounded-full bg-button text-[17px] font-semibold text-white transition duration-150 active:scale-[0.985] disabled:bg-[#d9d9dc] disabled:text-white', className)}>
+    <button type={type} onClick={why.on ? why.props!.onClick : onClick} disabled={why.on ? undefined : disabled || loading}
+      aria-disabled={why.on || undefined} aria-describedby={why.on ? why.props!['aria-describedby'] : undefined}
+      className={cx('relative flex h-[60px] w-full items-center justify-center rounded-full bg-button text-[17px] font-semibold text-white transition duration-150 active:scale-[0.985] disabled:bg-[#d9d9dc] disabled:text-white aria-disabled:bg-[#d9d9dc] aria-disabled:active:scale-100', className)}>
       {loading ? <LoaderCircle className="h-5 w-5 animate-spin" /> : children}
       {arrow && !loading && (
         <span className="absolute right-2 flex h-11 w-11 items-center justify-center rounded-full bg-white/15"><ArrowRight className="h-5 w-5" /></span>
       )}
+      {why.node}
     </button>
   );
 }

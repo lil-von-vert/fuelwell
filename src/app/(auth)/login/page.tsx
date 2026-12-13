@@ -30,7 +30,7 @@ export default function LoginPage() {
       <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
       <p className="mt-1 text-sm text-muted">Sign in to continue to your plan.</p>
       <form onSubmit={submit} className="mt-6 space-y-4">
-        {error && <ErrorBox message={error} />}
+        {error && <ErrorBox shake message={error} />}
         <Field label="Email or username">
           <Input autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoFocus />
         </Field>

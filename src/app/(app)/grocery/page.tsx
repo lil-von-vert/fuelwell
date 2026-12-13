@@ -3,7 +3,8 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Check, Copy, Home, Plus, RefreshCw, ShoppingBasket, Star, Trash2, TriangleAlert, Users, ChevronLeft } from 'lucide-react';
 import { api, go, useApi } from '@/lib/client';
-import { Badge, Bar, Button, Card, Confirm, Empty, ErrorBox, Input, Loading, Notice, NumberInput, PageHeader, Select, Switch, cx } from '@/components/ui';
+import { Badge, Bar, Button, Card, Confirm, CopyButton, Empty, ErrorBox, Input, Loading, Notice, NumberInput, PageHeader, Select, Switch, cx } from '@/components/ui';
+import { fmtQty } from '@/components/meal-card';
 import { fmtDate, weekStartOf, addDays } from '@/lib/shared/dates';
 import { useToast } from '@/components/toast';
 
@@ -111,11 +112,23 @@ function ListView({ id, onBack }: { id: string; onBack: () => void }) {
     go(`/grocery?list=${r.id}`);
   }
   const remaining = data.items.filter((i) => !i.checked && !i.haveAtHome).length;
+  // Plain-text list of what's still to buy, grouped like the screen, for pasting into notes or a message.
+  function listText() {
+    const left = data!.items.filter((i) => !i.checked && !i.haveAtHome);
+    const lines = [l.name];
+    for (const c of data!.categories) {
+      const its = left.filter((i) => i.category === c.value);
+      if (!its.length) continue;
+      lines.push('', c.label, ...its.map((i) => `- ${[i.quantity != null ? fmtQty(i.quantity) : null, i.unit, i.name].filter(Boolean).join(' ')}`));
+    }
+    return lines.join('\n');
+  }
   return (
     <div>
       <button className="btn btn-ghost btn-sm -ml-2 mb-2" onClick={onBack}><ChevronLeft className="h-4 w-4" />All lists</button>
       <PageHeader title={l.name} subtitle={`${remaining} item${remaining === 1 ? '' : 's'} left to buy`} actions={<>
         <Button size="sm" variant="ghost" onClick={() => patchList({ isFavorite: !l.isFavorite })}><Star className={cx('h-4 w-4', l.isFavorite && 'fill-warn text-warn')} />{l.isFavorite ? 'Saved' : 'Save list'}</Button>
+        <CopyButton text={listText} label="Copy list" disabled={remaining === 0} disabledReason="Nothing left to buy on this list." />
         <Button size="sm" variant="ghost" onClick={duplicate}><Copy className="h-4 w-4" />Duplicate</Button>
         <Button size="sm" variant="ghost" onClick={() => setDel(true)}><Trash2 className="h-4 w-4" /></Button>
       </>} />

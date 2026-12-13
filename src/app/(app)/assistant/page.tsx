@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bot, MessageSquarePlus, Send, Trash2, TriangleAlert, User, History } from 'lucide-react';
 import { AI_CONSENT_CODE, api, apiUrl, askAiConsent, useApi } from '@/lib/client';
-import { Button, Card, Loading, Notice, PageHeader, cx } from '@/components/ui';
+import { Button, Card, CopyButton, Loading, Notice, PageHeader, cx } from '@/components/ui';
 import { useToast } from '@/components/toast';
 import { ReportButton } from '@/components/report-button';
 
@@ -130,7 +130,7 @@ export default function AssistantPage() {
               <div key={i} className={cx('flex gap-3', m.role === 'user' && 'flex-row-reverse')}>
                 <div className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-full', m.role === 'user' ? 'bg-brand-soft text-brand' : 'bg-score-soft text-score')}>{m.role === 'user' ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}</div>
                 <div className={cx('max-w-[85%] rounded-2xl px-4 py-2.5', m.role === 'user' ? 'bg-brand text-white' : 'bg-subtle')}>
-                  {m.role === 'assistant' ? (m.content ? <><Markdown text={m.content} />{!(streaming && i === msgs.length - 1) && <ReportButton kind="assistant" excerpt={m.content} className="-mb-1 -ml-2 mt-1" />}</> : <span className="inline-flex gap-1 py-2"><span className="h-2 w-2 animate-bounce rounded-full bg-faint" /><span className="h-2 w-2 animate-bounce rounded-full bg-faint [animation-delay:.15s]" /><span className="h-2 w-2 animate-bounce rounded-full bg-faint [animation-delay:.3s]" /></span>) : <p className="whitespace-pre-wrap text-[15px]">{m.content}</p>}
+                  {m.role === 'assistant' ? (m.content ? <><Markdown text={m.content} />{!(streaming && i === msgs.length - 1) && <div className="-mb-1 -ml-2 mt-1 flex flex-wrap items-center gap-1"><CopyButton text={() => m.content.replace(/\*\*/g, '').replace(/^#+\s*/gm, '')} /><ReportButton kind="assistant" excerpt={m.content} /></div>}</> : <span className="inline-flex gap-1 py-2"><span className="h-2 w-2 animate-bounce rounded-full bg-faint" /><span className="h-2 w-2 animate-bounce rounded-full bg-faint [animation-delay:.15s]" /><span className="h-2 w-2 animate-bounce rounded-full bg-faint [animation-delay:.3s]" /></span>) : <p className="whitespace-pre-wrap text-[15px]">{m.content}</p>}
                 </div>
               </div>
             ))}
@@ -139,7 +139,7 @@ export default function AssistantPage() {
           <form className="flex gap-2 border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); send(); }}>
             <textarea rows={1} className="input min-h-[44px] flex-1 resize-none py-2.5" placeholder={convs.data.aiConfigured ? 'Ask about meals, recipes, groceries, training fuel…' : 'The assistant isn’t available right now'} value={input} disabled={!convs.data.aiConfigured}
               onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
-            <Button variant="primary" type="submit" loading={streaming} disabled={!input.trim() || !convs.data.aiConfigured} aria-label="Send"><Send className="h-4 w-4" /></Button>
+            <Button variant="primary" type="submit" loading={streaming} disabled={!input.trim() || !convs.data.aiConfigured} disabledReason={!convs.data.aiConfigured ? 'The assistant isn’t available right now.' : 'Type a message first.'} aria-label="Send"><Send className="h-4 w-4" /></Button>
           </form>
         </Card>
       </div>

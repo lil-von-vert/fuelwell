@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ReportButton } from './report-button';
 import { Check, ChevronDown, Heart, PartyPopper, Pencil, RefreshCw, Trash2, Coffee, Sandwich, Soup, Apple, Minus, Plus } from 'lucide-react';
 import { Button, cx } from './ui';
@@ -118,7 +118,7 @@ export function MealCard({ item, isMinor, readOnly, onReplace, onLog, onFavorite
                 <span className="min-w-[64px] text-center text-sm tabular">{fmtQty(item.servings)} serving{item.servings === 1 ? '' : 's'}</span>
                 <button className="flex h-8 w-8 items-center justify-center text-muted hover:text-ink" onClick={() => onServings(Math.min(6, item.servings + 0.25))} aria-label="More servings"><Plus className="h-3.5 w-3.5" /></button>
               </div>
-              <button onClick={onFavorite} className={cx('btn btn-ghost btn-icon', item.favorite && 'text-danger')} aria-label={item.favorite ? 'Saved to favourites' : 'Save as favourite'}><Heart className={cx('h-4 w-4', item.favorite && 'fill-current')} /></button>
+              <FavoriteHeart on={!!item.favorite} onClick={onFavorite} />
               <button className="btn btn-ghost btn-icon" onClick={onEdit} aria-label="Edit ingredients"><Pencil className="h-4 w-4" /></button>
               <button className="btn btn-ghost btn-icon" onClick={onRemove} aria-label="Remove meal"><Trash2 className="h-4 w-4" /></button>
             </div>
@@ -128,5 +128,18 @@ export function MealCard({ item, isMinor, readOnly, onReplace, onLog, onFavorite
         </div>
       )}
     </div>
+  );
+}
+
+/** Favourite heart: pops (with a burst ring) the moment the save is confirmed by the server. */
+function FavoriteHeart({ on, onClick }: { on: boolean; onClick: () => void }) {
+  const [pop, setPop] = useState(0);
+  const was = useRef(on);
+  useEffect(() => { if (on && !was.current) setPop((n) => n + 1); was.current = on; }, [on]);
+  return (
+    <button onClick={onClick} className={cx('btn btn-ghost btn-icon relative', on && 'text-danger')} aria-label={on ? 'Saved to favourites' : 'Save as favourite'}>
+      <Heart key={pop} className={cx('h-4 w-4', on && 'fill-current', pop > 0 && 'heart-pop')} />
+      {pop > 0 && <span key={`ring-${pop}`} aria-hidden className="burst-ring" />}
+    </button>
   );
 }

@@ -7,7 +7,7 @@ import {
   Plug, Ruler, Salad, Shield, ShieldCheck, Sparkles, Target, Trash2, User, UtensilsCrossed, Flame,
 } from 'lucide-react';
 import { api, changed, go as navigate, IS_NATIVE, useApi } from '@/lib/client';
-import { Button, ErrorBox, Field, Input, Loading, Modal, Notice, NumberInput, PasswordInput, Switch, Textarea, cx } from '@/components/ui';
+import { Button, ErrorBox, Field, HoldButton, Input, Loading, Modal, Notice, NumberInput, PasswordInput, Switch, Textarea, cx } from '@/components/ui';
 import { SelectCard, SettingsGroup, SettingsRow, UnitSwitch } from '@/components/kit';
 import { AthleticSection, BasicSection, FoodSection, GoalsSection, HealthSection, MealsSection, ScheduleSection, validateSection, type DietStyle, type ProfileData } from '@/components/profile-sections';
 import { RemindersPanel } from '@/components/reminders-panel';
@@ -293,7 +293,7 @@ function DeleteSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
   }
   return (
     <Modal open={open} onClose={onClose} title="Delete your account permanently?" size="sm"
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="danger" loading={busy} disabled={!pw || confirm !== 'DELETE'} onClick={del}>Delete forever</Button></>}>
+      footer={<><Button onClick={onClose}>Cancel</Button><HoldButton loading={busy} disabled={!pw || confirm !== 'DELETE'} onConfirm={del}>Hold to delete forever</HoldButton></>}>
       <Notice tone="danger">Everything — profile, health answers, plans, logs, photos and conversations — is erased right away. This can’t be undone. You can download your data first under Account.</Notice>
       <p className="mt-2 text-[13px] text-muted">Copies in our hosting provider’s automatic backups expire on their own within the provider’s normal backup period. Nothing else is kept.</p>
       <div className="mt-4 space-y-3">

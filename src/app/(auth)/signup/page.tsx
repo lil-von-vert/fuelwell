@@ -16,6 +16,7 @@ function readAgeGate(today: string) {
 export default function SignupPage() {
   const [f, setF] = useState({ firstName: '', lastName: '', username: '', email: '', password: '', confirmPassword: '', dateOfBirth: '' });
   const [remember, setRemember] = useState(true);
+  const [tries, setTries] = useState(0); // re-keys the error box so it shakes on every failed try
   const [agree, setAgree] = useState(false);
   const [healthConsent, setHealthConsent] = useState(false);
   const [guardian, setGuardian] = useState(false);
@@ -43,6 +44,7 @@ export default function SignupPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setTries((n) => n + 1);
     if (!passwordOk(f.password)) return setError('Please choose a stronger password.');
     if (mismatch) return setError(mismatch);
     if (age !== null && age < 13 && f.dateOfBirth <= today) {
@@ -79,7 +81,7 @@ export default function SignupPage() {
       <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
       <p className="mt-1 text-sm text-muted">Takes a minute. Your data stays private to you.</p>
       <form onSubmit={submit} className="mt-6 space-y-4">
-        {error && <ErrorBox message={error} />}
+        {error && <ErrorBox key={tries} shake message={error} />}
         <div className="grid grid-cols-2 gap-3">
           <Field label="First name"><Input autoComplete="given-name" value={f.firstName} onChange={set('firstName')} required maxLength={50} /></Field>
           <Field label="Last name" optional><Input autoComplete="family-name" value={f.lastName} onChange={set('lastName')} maxLength={50} /></Field>

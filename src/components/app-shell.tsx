@@ -31,6 +31,18 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
   const toast = useToast();
   const lastFire = useRef(0);
   const [quick, setQuick] = useState(false);
+  const opener = useRef<HTMLButtonElement | null>(null); // the + button that opened the panel
+  const panel = useRef<HTMLDivElement>(null);
+  /** Close the panel; `back` returns keyboard focus to the + button (not when an action opens a sheet or page). */
+  const closeQuick = useCallback((back = true) => {
+    setQuick(false);
+    if (back) requestAnimationFrame(() => opener.current?.focus());
+  }, []);
+  const toggleQuick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (quick) return closeQuick();
+    opener.current = e.currentTarget;
+    setQuick(true);
+  };
   const [sheet, setSheet] = useState<Sheet>(null);
   const [live, setLive] = useState<MeLive | null>(null);
 
@@ -61,13 +73,14 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('fw:changed', loadMe); };
   }, [tick, loadMe]);
 
-  // Close the panel with Escape.
+  // Opening moves focus to the first action; Escape closes and returns focus to the + button.
   useEffect(() => {
     if (!quick) return;
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && setQuick(false);
+    panel.current?.querySelector<HTMLButtonElement>('li button')?.focus({ preventScroll: true });
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') closeQuick(); };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [quick]);
+  }, [quick, closeQuick]);
   useEffect(() => setQuick(false), [path]);
 
   async function logout() {
@@ -132,17 +145,17 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       </div>
 
       {/* Quick-action panel (all screen sizes) */}
-      {quick && <button className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" aria-label="Close quick actions" onClick={() => setQuick(false)} />}
+      {quick && <button tabIndex={-1} className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" aria-label="Close quick actions" onClick={() => closeQuick()} />}
       {quick && (
-        <div role="dialog" aria-label="Quick actions" className="pop-in fixed bottom-[calc(max(env(safe-area-inset-bottom),14px)+88px)] right-4 z-50 w-[min(360px,calc(100vw-32px))] rounded-[28px] bg-[#202020] p-3 text-white shadow-pop md:bottom-28 md:right-8">
+        <div ref={panel} role="dialog" aria-label="Quick actions" className="pop-in fixed bottom-[calc(max(env(safe-area-inset-bottom),14px)+88px)] right-4 z-50 w-[min(360px,calc(100vw-32px))] rounded-[28px] bg-[#202020] p-3 text-white shadow-pop md:bottom-28 md:right-8">
           <div className="flex items-center justify-between px-3 pb-2 pt-1">
             <p className="text-[17px] font-semibold">Quick add</p>
-            <button type="button" onClick={() => setQuick(false)} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"><X className="h-5 w-5" /></button>
+            <button type="button" onClick={() => closeQuick()} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"><X className="h-5 w-5" /></button>
           </div>
           <ul>
-            {actions.filter((a) => a.show !== false).map((a) => (
-              <li key={a.label}>
-                <button type="button" onClick={() => { setQuick(false); a.run(); }} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition hover:bg-white/10 active:bg-white/15">
+            {actions.filter((a) => a.show !== false).map((a, i) => (
+              <li key={a.label} className="stagger-in" style={{ animationDelay: `${40 + i * 35}ms` }}>
+                <button type="button" onClick={() => { closeQuick(false); a.run(); }} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition hover:bg-white/10 active:bg-white/15">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10"><a.icon className="h-5 w-5" /></span>
                   <span className="min-w-0"><span className="block text-[15px] font-semibold">{a.label}</span><span className="block truncate text-[13px] text-white/60">{a.desc}</span></span>
                 </button>
@@ -155,7 +168,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       {/* Phones: floating pill navigation; every screen: the round + button */}
       <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-4 pb-[max(env(safe-area-inset-bottom),14px)] md:hidden" aria-label="Primary">
         <div className="flex items-center justify-between gap-3">
-          <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-[#E8E8EC]/90 p-1.5 shadow-pop ring-1 ring-black/5 backdrop-blur-xl">
+          <div className="glass pointer-events-auto flex items-center gap-1 rounded-full p-1.5">
             {BOTTOM_NAV.map((it) => {
               const on = isActive(path, it.href);
               return (
@@ -166,10 +179,10 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
               );
             })}
           </div>
-          <PlusButton open={quick} onClick={() => setQuick((v) => !v)} />
+          <PlusButton open={quick} onClick={toggleQuick} />
         </div>
       </nav>
-      <div className="fixed bottom-8 right-8 z-50 hidden md:block"><PlusButton open={quick} onClick={() => setQuick((v) => !v)} /></div>
+      <div className="fixed bottom-8 right-8 z-50 hidden md:block"><PlusButton open={quick} onClick={toggleQuick} /></div>
 
       {live && (
         <>
@@ -184,10 +197,10 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
   );
 }
 
-function PlusButton({ open, onClick }: { open: boolean; onClick: () => void }) {
+function PlusButton({ open, onClick }: { open: boolean; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void }) {
   return (
     <button onClick={onClick} aria-label={open ? 'Close quick add' : 'Quick add'} aria-expanded={open}
-      className="pointer-events-auto flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full bg-button text-white shadow-pop transition active:scale-95">
+      className="glass-dark pointer-events-auto flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full text-white transition active:scale-95">
       <Plus className={cx('h-8 w-8 transition-transform duration-200', open && 'rotate-45')} strokeWidth={2.4} />
     </button>
   );

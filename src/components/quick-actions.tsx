@@ -2,9 +2,9 @@
 // Quick logging sheets shared by Home and the + panel: water, daily activity and progress.
 // (The workout picker lives in workout-picker.tsx.)
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, changed } from '@/lib/client';
-import { Button, Field, Modal, NumberInput } from './ui';
+import { Button, Field, Modal, NumberInput, shakeEl, useDoneFlash } from './ui';
 import { useToast } from './toast';
 import { fmtWater, lbToKg, kgToLb, ML_PER, mlTo, toMl, WATER_UNIT_LABEL, type WaterUnit } from '@/lib/shared/units';
 
@@ -21,19 +21,27 @@ export function WaterModal({ open, onClose, unit, today }: { open: boolean; onCl
   const [busy, setBusy] = useState<number | null>(null);
   const [custom, setCustom] = useState<number | null>(null);
   const [total, setTotal] = useState<number | null>(null);
+  const [done, flash, cancelFlash] = useDoneFlash();
+  useEffect(() => { if (!open) cancelFlash(); }, [open, cancelFlash]);
+  const amountBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     setCustom(null);
     api<{ totalMl: number }>(`/api/hydration${today ? `?date=${today}` : ''}`).then((r) => setTotal(r.totalMl)).catch(() => setTotal(null));
   }, [open, today]);
-  async function add(ml: number) {
-    if (!ml || ml < 10 || ml > 3000) return toast.error(`Enter between ${fmtWater(10, unit)} and ${fmtWater(3000, unit)}.`);
-    setBusy(ml);
+  // key: which button shows the spinner (-1 = the custom amount's Add button).
+  async function add(ml: number, key = ml) {
+    if (busy !== null || done) return;
+    if (!ml || ml < 10 || ml > 3000) {
+      if (key === -1) shakeEl(amountBox.current);
+      return toast.error(`Enter between ${fmtWater(10, unit)} and ${fmtWater(3000, unit)}.`);
+    }
+    setBusy(key);
     try {
       await api('/api/hydration', { body: { amountMl: Math.round(ml) } });
       toast.success(`Added ${fmtWater(ml, unit)}`);
       changed();
-      onClose();
+      if (key === -1) flash(onClose); else onClose();
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(null); }
   }
   return (
@@ -51,8 +59,8 @@ export function WaterModal({ open, onClose, unit, today }: { open: boolean; onCl
       </div>
       <p className="mt-5 text-[15px] font-semibold">Other amount</p>
       <div className="mt-2 flex gap-2">
-        <div className="relative flex-1"><NumberInput aria-label={`Amount in ${WATER_UNIT_LABEL[unit]}`} value={custom} onChange={setCustom} min={0} step="any" className="h-12 pr-14 text-lg font-semibold" /><span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted">{WATER_UNIT_LABEL[unit]}</span></div>
-        <Button variant="primary" size="lg" loading={busy === -1} onClick={() => custom && add(toMl(custom, unit))}>Add</Button>
+        <div ref={amountBox} className="relative flex-1"><NumberInput aria-label={`Amount in ${WATER_UNIT_LABEL[unit]}`} value={custom} onChange={setCustom} min={0} step="any" className="h-12 pr-14 text-lg font-semibold" /><span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted">{WATER_UNIT_LABEL[unit]}</span></div>
+        <Button variant="primary" size="lg" loading={busy === -1} done={done} onClick={() => add(custom ? toMl(custom, unit) : 0, -1)}>Add</Button>
       </div>
       <Link href="/hydration" onClick={onClose} className="mt-4 block text-center text-[14px] font-semibold text-brand-ink">History, goal and undo</Link>
     </Modal>
@@ -65,6 +73,8 @@ export function ActivityModal({ open, onClose, today }: { open: boolean; onClose
   const toast = useToast();
   const [f, setF] = useState<{ steps: number | null; active: number | null; sleep: number | null; hr: number | null }>({ steps: null, active: null, sleep: null, hr: null });
   const [busy, setBusy] = useState(false);
+  const [done, flash, cancelFlash] = useDoneFlash();
+  useEffect(() => { if (!open) cancelFlash(); }, [open, cancelFlash]);
   useEffect(() => {
     if (!open) return;
     api<{ days: (ActivityRow & { date: string })[] }>(`/api/activity?start=${today}&end=${today}`).then((r) => {
@@ -80,12 +90,12 @@ export function ActivityModal({ open, onClose, today }: { open: boolean; onClose
       await api('/api/activity', { body: { date: today, steps: f.steps != null ? Math.round(f.steps) : null, activeMinutes: f.active != null ? Math.round(f.active) : null, sleepMinutes: f.sleep != null ? Math.round(f.sleep * 60) : null, restingHr: f.hr } });
       toast.success('Activity saved');
       changed();
-      onClose();
+      flash(onClose);
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
   return (
     <Modal open={open} onClose={onClose} title="Record activity" size="sm"
-      footer={<Button variant="primary" size="lg" className="w-full" loading={busy} onClick={save}>Save</Button>}>
+      footer={<Button variant="primary" size="lg" className="w-full" loading={busy} done={done} onClick={save}>{done ? 'Saved' : 'Save'}</Button>}>
       <p className="text-[14px] text-muted">Today’s totals. Connect Fitbit under Connected apps to fill these in automatically.</p>
       <div className="mt-4 grid grid-cols-2 gap-3">
         <Field label="Steps"><NumberInput value={f.steps} onChange={(n) => setF({ ...f, steps: n })} min={0} max={150000} placeholder="e.g. 8000" /></Field>
@@ -101,6 +111,8 @@ export function ProgressModal({ open, onClose, today, unit, currentKg }: { open:
   const [w, setW] = useState<number | null>(null);
   const [waist, setWaist] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [done, flash, cancelFlash] = useDoneFlash();
+  useEffect(() => { if (!open) cancelFlash(); }, [open, cancelFlash]);
   const imp = unit === 'lb';
   useEffect(() => { if (open) { setW(currentKg ? Math.round((imp ? kgToLb(currentKg) : currentKg) * 10) / 10 : null); setWaist(null); } }, [open, currentKg, imp]);
   async function save() {
@@ -110,12 +122,12 @@ export function ProgressModal({ open, onClose, today, unit, currentKg }: { open:
       await api('/api/progress', { body: { date: today, weightKg: w != null ? Math.round((imp ? lbToKg(w) : w) * 10) / 10 : null, waistCm: waist != null ? Math.round((imp ? waist * 2.54 : waist) * 10) / 10 : null } });
       toast.success('Progress saved');
       changed();
-      onClose();
+      flash(onClose);
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
   return (
     <Modal open={open} onClose={onClose} title="Track progress" size="sm"
-      footer={<Button variant="primary" size="lg" className="w-full" loading={busy} onClick={save}>Save</Button>}>
+      footer={<Button variant="primary" size="lg" className="w-full" loading={busy} done={done} onClick={save}>{done ? 'Saved' : 'Save'}</Button>}>
       <p className="text-[14px] text-muted">Optional and private. Progress is about how you feel and perform too — not just numbers.</p>
       <div className="mt-4 grid grid-cols-2 gap-3">
         <Field label={`Weight (${imp ? 'lb' : 'kg'})`}><NumberInput value={w} onChange={setW} min={0} step="0.1" /></Field>

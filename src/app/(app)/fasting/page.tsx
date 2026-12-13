@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Info, Play, ShieldAlert, Square, Timer, Trash2 } from 'lucide-react';
+import { Info, ShieldAlert, Square, Timer, Trash2 } from 'lucide-react';
 import { api, useApi } from '@/lib/client';
-import { Badge, Button, Card, ErrorBox, Loading, Notice, PageHeader, Ring, SectionTitle, Segmented } from '@/components/ui';
+import { Badge, Button, Card, ErrorBox, Loading, Notice, PageHeader, Ring, SectionTitle, Segmented, SlideToConfirm } from '@/components/ui';
 import { useToast } from '@/components/toast';
 
 type S = { id: string; startAt: string; endAt: string | null; targetHours: number | null; notes: string | null };
@@ -29,7 +29,7 @@ export default function FastingPage() {
   if (!data) return <Loading />;
   async function act(action: 'start' | 'end') {
     setBusy(true);
-    try { await api('/api/fasting', { body: { action, targetHours: Number(target) } }); reload(true); toast.success(action === 'start' ? 'Fasting window started' : 'Window ended — enjoy a balanced meal'); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+    try { await api('/api/fasting', { body: { action, targetHours: Number(target) } }); await reload(true); toast.success(action === 'start' ? 'Fasting window started' : 'Window ended — enjoy a balanced meal'); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
   const active = data.active;
   const elapsed = active ? now - new Date(active.startAt).getTime() : 0;
@@ -62,7 +62,8 @@ export default function FastingPage() {
               <p className="mt-3 font-medium">Track an eating window</p>
               <p className="mt-1 text-sm text-muted">Choose a window length. Overnight 12 hours is the most common.</p>
               <Segmented className="mt-4" value={target} onChange={setTarget} options={[{ value: '12', label: '12 h' }, { value: '14', label: '14 h' }, { value: '16', label: '16 h' }]} />
-              <Button className="mt-4" variant="primary" loading={busy} onClick={() => act('start')}><Play className="h-4 w-4" />Start window</Button>
+              {/* Starting takes a deliberate slide; ending stays one tap so stopping is always easy. */}
+              <SlideToConfirm className="mt-4" label={`Slide to start ${target} h window`} loading={busy} onConfirm={() => act('start')} />
               {data.reason && <Notice tone="warn" className="mt-4 text-left">{data.reason}</Notice>}
             </div>
           )}

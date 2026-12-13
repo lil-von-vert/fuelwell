@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, Droplet, Footprints, LoaderCircle, ShieldCheck, Target, UtensilsCrossed } from 'lucide-react';
 import { api, go } from '@/lib/client';
-import { ErrorBox, cx } from '@/components/ui';
+import { ErrorBox, cx, growFrom } from '@/components/ui';
 import { BrandSymbol, FoodAvatar, PillButton, Progress, QuestionBubble, SelectCard, UnitSwitch, WheelPicker } from '@/components/kit';
 import type { DietStyle, ProfileData } from '@/components/profile-sections';
 import { ALLERGENS } from '@/lib/shared/options';
@@ -150,6 +150,21 @@ export default function Onboarding() {
       case 'screening': return data.goals.screening.restrictiveHistory !== undefined;
       case 'target': return checkGoalWeight({ direction: goal!, currentKg: data.basic.weightKg, heightCm: data.basic.heightCm, goalKg: data.goals.goalWeightKg }).ok;
       default: return true;
+    }
+  }
+
+  // Shown when Continue is tapped before the step is answered.
+  function whyNot(): string | undefined {
+    if (!data) return undefined;
+    switch (step) {
+      case 'goal': return goal ? undefined : 'Pick a goal to continue.';
+      case 'gender': return data.basic.gender ? undefined : 'Choose an option, or tap Skip.';
+      case 'screening': return data.goals.screening.restrictiveHistory !== undefined ? undefined : 'Choose an answer to continue.';
+      case 'target': {
+        const c = checkGoalWeight({ direction: goal!, currentKg: data.basic.weightKg, heightCm: data.basic.heightCm, goalKg: data.goals.goalWeightKg });
+        return c.ok ? undefined : c.message || 'Choose a goal weight, or tap Skip.';
+      }
+      default: return undefined;
     }
   }
 
@@ -350,7 +365,7 @@ export default function Onboarding() {
 
       <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-white via-white to-white/0 pt-8">
         <div className="pointer-events-auto mx-auto w-full max-w-xl px-5 pb-[max(env(safe-area-inset-bottom),20px)]">
-          <PillButton onClick={() => next()} disabled={!valid()} loading={saving}>Continue</PillButton>
+          <PillButton onClick={() => next()} disabled={!valid()} disabledReason={whyNot()} loading={saving}>Continue</PillButton>
           {skippable && (
             <button type="button" disabled={saving} onClick={() => next(() => {
               if (step === 'gender') set('basic', { gender: 'prefer_not' });
@@ -610,7 +625,7 @@ function PlanScreen({ p, onBack }: { p: Preview; onBack: () => void }) {
       </main>
       <footer className="pointer-events-none fixed inset-x-0 bottom-0 bg-gradient-to-t from-bg via-bg to-bg/0 pt-8">
         <div className="pointer-events-auto mx-auto w-full max-w-xl px-5 pb-[max(env(safe-area-inset-bottom),20px)]">
-          <PillButton loading={going} onClick={() => { setGoing(true); go('/dashboard?welcome=1', { replace: true }); }}>Commit to my goal</PillButton>
+          <PillButton loading={going} onClick={(e) => { setGoing(true); growFrom(e.currentTarget, () => go('/dashboard?welcome=1', { replace: true })); }}>Commit to my goal</PillButton>
         </div>
       </footer>
     </div>
